@@ -100,22 +100,11 @@ const focusEntry = () => { if (!isTouch && !dlg.open && view === 'sell') entry.f
 
 function renderSell() { renderQuick(); renderCats(); renderGrid(); renderCart(); updateEntryLabel(); renderDash(); }
 
-/* สรุปวันนี้ + บิลล่าสุด + ขายดี บนหน้าขาย */
+/* แถบทักทายบนหน้าขาย */
 function renderDash() {
-  const today = dayKey(Date.now()), bills = S.bills.filter(b => dayKey(b.time) === today), ok = bills.filter(b => !b.void);
   const h = new Date().getHours();
   $('#helloT').textContent = (h < 11 ? 'อรุณสวัสดิ์ค่ะ' : h < 16 ? 'สวัสดีตอนบ่ายค่ะ' : h < 19 ? 'สวัสดีตอนเย็นค่ะ' : 'สวัสดีตอนค่ำค่ะ') + ' 🎀';
   if (!$('#helloS').dataset.on) cheer();
-  $('#recent').innerHTML = bills.slice(-6).reverse().map(b => `<li data-id="${b.id}" class="${b.void ? 'voided' : ''}">
-      <span class="t">${hm(b.time)}</span><span class="n">${b.items.length} รายการ · ${esc(b.items.map(i => i.name).join(', '))}</span>
-      <span class="tag ${b.void ? 'void' : b.pay.method}">${b.void ? 'ยกเลิก' : PAY[b.pay.method]}</span><span class="a">${baht(b.total)}</span></li>`).join('')
-    || '<li class="recent-empty">บิลที่ขายจะขึ้นตรงนี้ แตะเพื่อดูหรือพิมพ์ซ้ำ</li>';
-  const top = {};
-  ok.forEach(b => b.items.forEach(i => { top[i.name] = (top[i.name] || 0) + i.qty; }));
-  const tl = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  $('#dTop').innerHTML = tl.length ? tl.map(([n, q]) => `<li>${esc(n)} <span>${r2(q)} ชิ้น</span></li>`).join('') : '<p class="hint">ยังไม่มีการขาย</p>';
-  const low = S.products.filter(p => p.low > 0 && p.stock <= p.low).length;
-  $('#dLow').hidden = !low; $('#dLow').textContent = `⚠️ ของใกล้หมด ${low} รายการ · ดูในหน้าสินค้า`;
 }
 /* ข้อความให้กำลังใจ (ไม่บอกยอดขาย) เปลี่ยนทุก 25 วินาที หรือแตะเพื่อเปลี่ยน */
 const CHEERS = [
@@ -151,17 +140,28 @@ const CHEERS_TIME = [
   [h => h >= 17, 'อีกนิดเดียวก็ได้กลับบ้านแล้ว สู้ๆ 🌙'],
 ];
 let lastCheer = -1, cheerT;
+// เปลี่ยนข้อความแบบนุ่มๆ: ของเก่าจางลอยขึ้น ของใหม่จางลอยเข้ามาจากข้างล่าง กล่องยืด/หดตามความสูงข้อความ
+function swapText(el, text) {
+  if (!el.textContent.trim() || matchMedia('(prefers-reduced-motion:reduce)').matches || !el.animate) { el.textContent = text; return; }
+  const ease = 'cubic-bezier(.22,.8,.3,1)', from = el.offsetHeight;
+  el.getAnimations().forEach(a => a.cancel());
+  el.animate([{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'translateY(-10px)', filter: 'blur(3px)' }], { duration: 280, easing: 'ease-in', fill: 'forwards' })
+    .finished.then(() => {
+      el.textContent = text;
+      const to = el.offsetHeight;
+      el.getAnimations().forEach(a => a.cancel());
+      el.animate([{ opacity: 0, transform: 'translateY(12px)', filter: 'blur(3px)', height: from + 'px' }, { opacity: 1, transform: 'none', filter: 'blur(0)', height: to + 'px' }], { duration: 520, easing: ease });
+    }).catch(() => {});
+}
 function cheer() {
   const el = $('#helloS'); el.dataset.on = '1';
   const h = new Date().getHours(), pool = [...CHEERS, ...CHEERS_TIME.filter(([f]) => f(h)).map(([, t]) => t)];
   let i; do { i = Math.floor(Math.random() * pool.length); } while (i === lastCheer && pool.length > 1);
   lastCheer = i;
-  el.classList.add('fade');
-  setTimeout(() => { el.textContent = pool[i]; el.classList.remove('fade'); }, 250);
+  swapText(el, pool[i]);
   clearTimeout(cheerT); cheerT = setTimeout(cheer, 25000);
 }
 $('#hello').addEventListener('click', () => { cheer(); focusEntry(); });
-$('#recent').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) showBill(S.bills.find(b => b.id === li.dataset.id)); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
 
 /* โหมด คีย์ราคา / เลือกสินค้า */

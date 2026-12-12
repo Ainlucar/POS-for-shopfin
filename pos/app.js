@@ -127,19 +127,6 @@ $('#quick').addEventListener('click', e => {
   entry.value = ''; updateEntryLabel(); focusEntry();
 });
 
-/* ปุ่มตัวเลข */
-$('#pad').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); }); // ไม่ให้แย่งโฟกัส
-$('#pad').addEventListener('click', e => {
-  const k = e.target.closest('button')?.dataset.k; if (!k) return;
-  let v = entry.value;
-  if (k === 'bs') v = v.slice(0, -1);
-  else if (k === 'c') v = '';
-  else if (k === 'x') { if (v && !/[×x*]/i.test(v)) v += '×'; }
-  else if (k === 'ok') return submitEntry();
-  else if (k === '.') { if (!/\.\d*$/.test(v)) v += v && /\d$/.test(v) ? '.' : '0.'; }
-  else v += k;
-  entry.value = v; updateEntryLabel();
-});
 
 /* อ่านสิ่งที่พิมพ์: "25" = ราคา, "3×25" = 3 ชิ้น ชิ้นละ 25, ตัวเลขยาว = บาร์โค้ด, ตัวหนังสือ = ค้นหา */
 function parseEntry(raw) {

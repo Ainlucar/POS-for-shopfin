@@ -78,22 +78,16 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 .pane{display:none;min-height:0}
 .pane.on{display:grid}
-.keys{grid-template-columns:minmax(0,1.3fr) minmax(250px,1fr);gap:16px;align-content:start;overflow-y:auto;padding-bottom:8px}
+.keys{grid-template-columns:minmax(0,1fr);gap:16px;align-content:start;overflow-y:auto;padding-bottom:8px}
 .quick h3{font-size:.9rem;color:var(--mute);font-weight:500;margin:0 0 8px}
-.quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-.qp{border:0;border-radius:18px;background:var(--panel);box-shadow:var(--shadow);border:2px solid var(--line);min-height:78px;font:600 1.7rem/1 var(--round);color:var(--pink-ink);display:grid;place-content:center;gap:2px;transition:transform .06s}
+.quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.qp{border:0;border-radius:18px;background:var(--panel);box-shadow:var(--shadow);border:2px solid var(--line);min-height:96px;font:600 2rem/1 var(--round);color:var(--pink-ink);display:grid;place-content:center;gap:2px;transition:transform .06s}
 .qp small{font:500 .75rem var(--font);color:var(--mute)}
 .qp:hover{border-color:var(--pink-mid);background:var(--panel-2)}
 .qp:active{transform:scale(.95);background:var(--pink-soft)}
 .qp.top1{background:var(--pink);color:#fff;border-color:var(--pink)}
 .qp.top1 small{color:#ffe1ec}
 
-.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;align-self:start;background:var(--panel);border-radius:22px;padding:12px;box-shadow:var(--shadow);border:2px solid var(--line)}
-.pad button{min-height:62px;border:0;border-radius:14px;background:var(--panel-2);font:600 1.6rem var(--round);color:var(--text)}
-.pad button:hover{background:var(--pink-soft)}
-.pad button:active{transform:scale(.95)}
-.pad .fn{background:#f3eef6;color:var(--mute);font-size:1.3rem}
-.pad .ok{background:var(--pink);color:#fff}
 
 .items{grid-template-rows:auto auto minmax(0,1fr);gap:10px}
 input[type=search],input[type=text],input[type=number],input[type=date],input:not([type]),select{
@@ -265,12 +259,6 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
   #printArea .tt{font-weight:800;font-size:15px}
 }
 
-/* ---------- แท็บเล็ตแนวตั้ง ---------- */
-@media (max-width:1100px){
-  .keys{grid-template-columns:minmax(0,1fr)}
-  .pad{grid-template-columns:repeat(8,1fr)}
-  .pad button{min-height:54px;font-size:1.35rem}
-}
 /* ---------- มือถือ ---------- */
 @media (max-width:860px){
   body{font-size:16px}
@@ -280,7 +268,6 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
   .keys{overflow:visible}
   .quick-grid{grid-template-columns:repeat(4,1fr);gap:8px}
   .qp{min-height:64px;font-size:1.45rem}
-  .pad{grid-template-columns:repeat(4,1fr)}
   .grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr));overflow:visible}
   #entry{font-size:1.7rem}
   .add-btn{padding:0 16px;font-size:1.05rem}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เช็คบิลเบิ้ล</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top">
+  <div class="wrap">
+    <div class="logo" role="img" aria-label="ภาพตกแต่ง"></div>
+    <div class="brand">เช็คบิลเบิ้ล<small>ตรวจบิลซ้ำจากรายงานยอดขายรายวัน</small></div>
+  </div>
+</div>
+<div class="zig" aria-hidden="true"></div>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>เช็ค<span>บิลเบิ้ล</span><br>จากไฟล์ PDF</h1>
+      <p class="lead">ระบบจะหาบิลที่วันเวลา (ถึงวินาที) และยอดบิลตรงกัน ไฟล์ถูกอ่านในเครื่องของคุณ ไม่ถูกอัปโหลดไปไหน</p>
+
+      <label class="drop" id="drop" for="file">
+        <span class="title">เลือกไฟล์ PDF รายงานยอดขายรายวัน</span>
+        <span class="hint">หรือลากไฟล์มาวางตรงนี้</span>
+        <span class="btn">เลือกไฟล์</span>
+        <span class="file-name" id="fname"></span>
+        <input type="file" id="file" accept="application/pdf,.pdf">
+      </label>
+
+      <ol class="steps">
+        <li><b>1</b><span>เลือกไฟล์ PDF จากระบบร้าน</span></li>
+        <li><b>2</b><span>ระบบอ่านทุกหน้ารวมกัน</span></li>
+        <li><b>3</b><span>ดูรายการบิลเบิ้ลด้านล่าง</span></li>
+      </ol>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="blob"></div>
+      <span class="dot a"></span><span class="dot b"></span><span class="dot c"></span>
+      <div class="kuro"></div>
+    </div>
+  </section>
+
+  <section class="results" aria-label="ผลการตรวจ">
+    <div class="status" id="status" role="status">รอไฟล์ PDF</div>
+
+    <div class="tiles">
+      <div class="tile"><div class="k">บิลที่อ่านได้</div><div class="v"><span id="tBills">–</span><span class="u">บิล</span></div></div>
+      <div class="tile hot"><div class="k">ชุดบิลเบิ้ล</div><div class="v"><span id="tGroups">–</span><span class="u">ชุด</span></div></div>
+      <div class="tile hot"><div class="k">ยอดที่อาจนับเกิน</div><div class="v"><span id="tExtra">–</span><span class="u">บาท</span></div></div>
+    </div>
+
+    <div class="warn" id="warn" hidden></div>
+
+    <div>
+      <h2>รายการบิลเบิ้ล</h2>
+    </div>
+    <div class="groups" id="out">
+      <div class="empty" id="empty">ยังไม่มีผล เลือกไฟล์ PDF ด้านบนเพื่อเริ่มตรวจ</div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">ต้องต่ออินเทอร์เน็ตตอนเปิดหน้านี้ เพื่อโหลดตัวอ่าน PDF และฟอนต์ ผลลัพธ์เป็นรายการที่น่าสงสัย ควรตรวจกับบิลจริงอีกครั้งก่อนแก้ไข</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

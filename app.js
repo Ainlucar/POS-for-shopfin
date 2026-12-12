@@ -236,7 +236,7 @@ function addKeyed(price, qty = 1) {
   const line = S.cart.items.find(i => i.pid === pid);
   if (line) line.qty = r2(line.qty + qty);
   else S.cart.items.push({ pid, name: 'สินค้า ' + baht(price), price, qty });
-  beep(); save(); renderCart(pid);
+  save(); renderCart(pid);
 }
 
 function unknownBarcode(code, qty) {
@@ -485,7 +485,6 @@ function checkout(method, received, customer) {
   S.bills.push(bill);
   S.cart = { items: [], disc: null };
   save(); renderCart(); renderGrid(); renderQuick(); renderDash(); $('#cart').classList.remove('open'); updateDebtPill();
-  beep(1320, 120);
   return bill;
 }
 

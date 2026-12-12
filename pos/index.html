@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#21172f">
+<title>Shopfin POS</title>
+<link rel="icon" href="kuromi.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="bar">
+    <div class="logo" aria-hidden="true"></div>
+    <div class="brand"><span id="shopName">Shopfin</span><small id="clock">&nbsp;</small></div>
+    <nav class="tabs" aria-label="เมนู">
+      <button class="tab on" data-view="sell">🛒 ขาย</button>
+      <button class="tab" data-view="products">📦 สินค้า</button>
+      <button class="tab" data-view="report">📊 รายงาน</button>
+      <button class="tab" data-view="debt">📒 ค้างจ่าย <b class="pill" id="debtCount" hidden></b></button>
+      <button class="tab" data-view="settings">⚙️ ตั้งค่า</button>
+    </nav>
+  </div>
+  <div class="zig"></div>
+</header>
+
+<main>
+  <!-- ========== ขาย ========== -->
+  <section class="view sell on" id="view-sell">
+    <div class="shelf">
+      <div class="search-row">
+        <input id="search" type="search" placeholder="ค้นหาชื่อสินค้า หรือยิงบาร์โค้ด แล้วกด Enter" autocomplete="off" enterkeyhint="search">
+        <button class="icon-btn" id="scanBtn" title="สแกนบาร์โค้ดด้วยกล้อง">📷</button>
+        <button class="icon-btn" id="customBtn" title="ขายของไม่มีรหัส (พิมพ์ราคาเอง)">✏️</button>
+      </div>
+      <div class="cats" id="cats"></div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <aside class="cart" id="cart">
+      <button class="cart-head" id="cartToggle">
+        <span>ตะกร้า <b id="cartQty">0</b> ชิ้น</span>
+        <span class="cart-head-total" id="cartHeadTotal">฿0</span>
+      </button>
+      <div class="cart-body">
+        <div class="cart-tools">
+          <button class="chip" id="holdBtn">⏸ พักบิล</button>
+          <button class="chip" id="heldBtn">📋 บิลที่พัก <b id="heldCount">0</b></button>
+          <button class="chip danger" id="clearBtn">🗑 ล้าง</button>
+        </div>
+        <ul class="lines" id="lines"></ul>
+        <div class="cart-empty" id="cartEmpty">
+          <div class="kuro-sm"></div>
+          <p>แตะสินค้าทางซ้ายเพื่อเริ่มขาย</p>
+        </div>
+        <div class="sum">
+          <div class="row"><span>รวม</span><span id="sub">฿0</span></div>
+          <div class="row"><button class="link" id="discBtn">+ ส่วนลดท้ายบิล</button><span id="discShow"></span></div>
+          <div class="row total"><span>ยอดชำระ</span><span id="total">฿0</span></div>
+        </div>
+        <button class="pay-btn" id="payBtn" disabled>💸 รับเงิน</button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ========== สินค้า ========== -->
+  <section class="view page" id="view-products">
+    <div class="page-head">
+      <h2>สินค้า</h2>
+      <div class="actions">
+        <button class="btn" id="addProd">+ เพิ่มสินค้า</button>
+        <label class="btn ghost">📥 นำเข้า CSV<input type="file" id="importCsv" accept=".csv,text/csv" hidden></label>
+        <button class="btn ghost" id="exportProd">📤 ส่งออก CSV</button>
+      </div>
+    </div>
+    <p class="hint">CSV คอลัมน์: ชื่อ, ราคา, หมวด, สต็อก, บาร์โค้ด, อีโมจิ — แตะแถวเพื่อแก้ไข, กด ⭐ เพื่อปักไว้หน้าแรก</p>
+    <div class="low" id="lowBox" hidden></div>
+    <input id="prodSearch" type="search" class="wide" placeholder="ค้นหาสินค้า">
+    <div class="tbl"><table><thead><tr><th></th><th>สินค้า</th><th>หมวด</th><th class="r">ราคา</th><th class="r">สต็อก</th><th class="r">จัดการ</th></tr></thead><tbody id="prodRows"></tbody></table></div>
+  </section>
+
+  <!-- ========== รายงาน ========== -->
+  <section class="view page" id="view-report">
+    <div class="page-head">
+      <h2>รายงาน</h2>
+      <div class="actions">
+        <input type="date" id="repDate">
+        <button class="btn ghost" id="exportBills">📤 ส่งออกบิล CSV</button>
+        <button class="btn" id="shiftBtn">เปิดกะ</button>
+      </div>
+    </div>
+    <div class="shift" id="shiftBox"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="two">
+      <div class="card"><h3>ขายดี</h3><ol class="top-list" id="topList"></ol></div>
+      <div class="card"><h3>แยกตามช่องทางจ่าย</h3><div id="byPay"></div></div>
+    </div>
+    <div class="card">
+      <h3>บิลทั้งหมด</h3>
+      <div class="tbl"><table><thead><tr><th>เลขบิล</th><th>เวลา</th><th>รายการ</th><th>จ่ายด้วย</th><th class="r">ยอด</th><th></th></tr></thead><tbody id="billRows"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- ========== ค้างจ่าย ========== -->
+  <section class="view page" id="view-debt">
+    <div class="page-head"><h2>ลูกค้าค้างจ่าย</h2></div>
+    <p class="hint">เลือก “ค้างจ่าย” ตอนรับเงิน แล้วใส่ชื่อลูกค้า ยอดจะมาอยู่ที่นี่ แทนการจดสมุด</p>
+    <div id="debtList"></div>
+  </section>
+
+  <!-- ========== ตั้งค่า ========== -->
+  <section class="view page" id="view-settings">
+    <div class="page-head"><h2>ตั้งค่าร้าน</h2></div>
+    <form class="card form" id="setForm">
+      <label>ชื่อร้าน<input name="shop" required></label>
+      <label>พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก)<input name="promptpay" inputmode="numeric" placeholder="เช่น 0812345678"></label>
+      <label>ท้ายใบเสร็จ<input name="footer" placeholder="ขอบคุณที่อุดหนุนค่ะ"></label>
+      <label class="check"><input type="checkbox" name="wake"> ไม่ให้จอดับระหว่างเปิดหน้านี้</label>
+      <label class="check"><input type="checkbox" name="sound"> เสียงติ๊ดตอนหยิบสินค้า</label>
+      <button class="btn">บันทึก</button>
+    </form>
+    <div class="card form">
+      <h3>ข้อมูล</h3>
+      <p class="hint">ข้อมูลทั้งหมดเก็บในเครื่องนี้ (เบราว์เซอร์) ไม่ได้ส่งไปไหน ใช้ได้แม้ไม่มีเน็ต — สำรองไว้เป็นไฟล์เป็นระยะ</p>
+      <div class="actions">
+        <button class="btn ghost" id="backupBtn">💾 สำรองข้อมูล</button>
+        <label class="btn ghost">♻️ กู้คืนจากไฟล์<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+        <button class="btn danger" id="resetBtn">ล้างทั้งหมด แล้วใส่ข้อมูลตัวอย่าง</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- modal ใช้ร่วมกัน -->
+<dialog id="dlg"><form method="dialog" class="dlg" id="dlgBody"></form></dialog>
+
+<!-- ใบเสร็จสำหรับพิมพ์ -->
+<div id="printArea" aria-hidden="true"></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

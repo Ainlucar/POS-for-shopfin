@@ -20,9 +20,9 @@
     <nav class="tabs" aria-label="เมนู">
       <button class="tab on" data-view="sell"><span aria-hidden="true">🛒</span> ขาย</button>
       <button class="tab" data-view="products"><span aria-hidden="true">📦</span> สินค้า</button>
-      <button class="tab" data-view="report"><span aria-hidden="true">📊</span> รายงาน</button>
+      <button class="tab" data-view="report" data-lock><span aria-hidden="true">📊</span> รายงาน</button>
       <button class="tab" data-view="debt"><span aria-hidden="true">📒</span> ค้างจ่าย <b class="pill" id="debtCount" hidden></b></button>
-      <button class="tab" data-view="settings"><span aria-hidden="true">⚙️</span> ตั้งค่า</button>
+      <button class="tab" data-view="settings" data-lock><span aria-hidden="true">⚙️</span> ตั้งค่า</button>
     </nav>
   </div>
 </header>
@@ -37,9 +37,9 @@
           <span class="entry-label" id="entryLabel">สแกนบาร์โค้ด หรือพิมพ์ราคา</span>
           <input id="entry" inputmode="decimal" enterkeyhint="done" aria-describedby="entryHint">
         </label>
-        <button class="add-btn" id="addBtn">ใส่ตะกร้า<small>Enter</small></button>
+        <button class="add-btn" id="addBtn">ใส่ตะกร้า<small class="kbd">Enter</small></button>
       </form>
-      <p class="entry-hint" id="entryHint">พิมพ์ <b>3×25</b> = 3 ชิ้น ชิ้นละ 25 บาท · พิมพ์ชื่อสินค้าเพื่อค้นหา</p>
+      <p class="entry-hint" id="entryHint">พิมพ์ <b>3x25</b> = 3 ชิ้น ชิ้นละ 25 บาท <span class="hide-sm">· พิมพ์ <b>3x</b> แล้วแตะปุ่มราคา = 3 ชิ้น · พิมพ์ชื่อสินค้าเพื่อค้นหา</span> · <button type="button" class="link" id="keysBtn">คีย์ลัด</button></p>
 
       <!-- สรุปวันนี้ -->
       <div class="dash" id="dash">
@@ -49,32 +49,40 @@
         </button>
       </div>
 
-      <div class="mode" role="tablist">
-        <button class="mode-btn on" data-mode="keys" role="tab">🔢 คีย์ราคา</button>
-        <button class="mode-btn" data-mode="items" role="tab">🧺 เลือกสินค้า</button>
-        <button class="icon-btn" id="scanBtn" title="สแกนด้วยกล้องมือถือ">📷 <span>กล้อง</span></button>
+      <div class="mode">
+        <div class="mode-tabs" role="tablist" aria-label="วิธีใส่สินค้า">
+          <button class="mode-btn on" data-mode="keys" role="tab" id="tab-keys" aria-selected="true" aria-controls="pane-keys">🔢 คีย์ราคา</button>
+          <button class="mode-btn" data-mode="items" role="tab" id="tab-items" aria-selected="false" aria-controls="pane-items" tabindex="-1">🧺 เลือกสินค้า</button>
+        </div>
+        <button class="icon-btn" id="scanBtn" title="สแกนด้วยกล้องมือถือ" aria-label="สแกนด้วยกล้อง">📷 <span>กล้อง</span></button>
       </div>
 
-      <div class="pane keys on" id="pane-keys">
+      <div class="pane keys on" id="pane-keys" role="tabpanel" aria-labelledby="tab-keys">
         <div class="quick">
           <h3>แตะราคา = ใส่ตะกร้าทันที</h3>
           <div class="quick-grid" id="quick"></div>
         </div>
       </div>
 
-      <div class="pane items" id="pane-items">
+      <div class="pane items" id="pane-items" role="tabpanel" aria-labelledby="tab-items">
         <input id="search" type="search" placeholder="ค้นหาชื่อสินค้า" autocomplete="off">
         <div class="cats" id="cats"></div>
         <div class="grid" id="grid"></div>
       </div>
     </div>
 
-    <aside class="cart" id="cart">
-      <button class="cart-head" id="cartToggle" aria-expanded="false">
-        <span>ตะกร้า <b id="cartQty">0</b> ชิ้น</span>
-        <span class="cart-head-total" id="cartHeadTotal">฿0</span>
-      </button>
-      <div class="cart-body">
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="cart" id="cart" aria-label="ตะกร้า">
+      <div class="cart-head" id="cartHead">
+        <h2 class="cart-title">ตะกร้า <b id="cartQty">0</b> ชิ้น</h2>
+        <button type="button" class="cart-toggle" id="cartToggle" aria-expanded="false" aria-controls="cartBody">
+          <span class="ct-main"><span>ตะกร้า <b id="cartQtyM">0</b> ชิ้น</span><small class="cart-last" id="cartLast"></small></span>
+          <span class="cart-head-total" id="cartHeadTotal">฿0</span>
+          <span class="chev" aria-hidden="true">▲</span>
+        </button>
+        <button type="button" class="pay-mini" id="payMini" disabled>รับเงิน</button>
+      </div>
+      <div class="cart-body" id="cartBody">
         <div class="cart-tools">
           <button class="chip" id="holdBtn">⏸ พักบิล</button>
           <button class="chip" id="heldBtn">📋 บิลที่พัก <b id="heldCount">0</b></button>
@@ -91,7 +99,7 @@
           <div class="row disc" id="discRow" hidden><span>ส่วนลด</span><span id="discShow"></span></div>
           <div class="row total"><span>ยอดชำระ</span><span id="total">฿0</span></div>
         </div>
-        <button class="pay-btn" id="payBtn" disabled>รับเงิน <small>F4</small></button>
+        <button class="pay-btn" id="payBtn" disabled>รับเงิน <small class="kbd">F4</small></button>
       </div>
     </aside>
   </section>
@@ -117,27 +125,12 @@
     <div class="page-head">
       <h2>รายงาน</h2>
       <div class="actions">
-        <input type="date" id="repDate" aria-label="วันที่">
+        <input type="date" id="repDate" aria-label="วันที่"><span class="date-th" id="repDateTh"></span>
         <button class="btn ghost" id="exportBills">📤 ส่งออกบิล CSV</button>
         <button class="btn" id="shiftBtn">เปิดกะ</button>
       </div>
     </div>
     <div class="shift" id="shiftBox"></div>
-
-    <!-- ตรวจบิลเบิ้ล -->
-    <div class="card dup" id="dupCard">
-      <div class="dup-head">
-        <div>
-          <h3>🔍 ตรวจบิลเบิ้ล</h3>
-          <p class="hint">หาบิลที่ถูกคิดซ้ำ: เวลาเดียวกัน (ถึงวินาที) และยอดเท่ากัน หรือรายการเหมือนกันทุกอย่างห่างกันไม่ถึง 1 นาที</p>
-        </div>
-        <div class="actions">
-          <button class="btn" id="dupRun">ตรวจบิลวันนี้</button>
-          <label class="btn ghost" id="dupDrop">📄 ตรวจจาก PDF ระบบเดิม<input type="file" id="dupPdf" accept="application/pdf,.pdf" hidden></label>
-        </div>
-      </div>
-      <div id="dupOut" hidden></div>
-    </div>
     <div class="tiles" id="tiles"></div>
     <div class="two">
       <div class="card"><h3>ขายดี</h3><ol class="top-list" id="topList"></ol></div>
@@ -147,6 +140,19 @@
       <h3>บิลทั้งหมด</h3>
       <div class="tbl"><table><thead><tr><th>เลขบิล</th><th>เวลา</th><th>รายการ</th><th>จ่ายด้วย</th><th class="r">ยอด</th><th></th></tr></thead><tbody id="billRows"></tbody></table></div>
     </div>
+
+    <!-- ตรวจบิลเบิ้ล: พับไว้ เปิดเมื่อต้องการ -->
+    <details class="card dup" id="dupCard">
+      <summary><span class="dup-sum">🔍 ตรวจบิลเบิ้ล</span><span class="hint">หาบิลที่ถูกคิดซ้ำ ในวันที่เลือก หรือจาก PDF ระบบเดิม</span></summary>
+      <div class="dup-body">
+        <p class="hint">นับว่าน่าสงสัยเมื่อ: เวลาเดียวกัน (ถึงวินาที) และยอดเท่ากัน หรือรายการเหมือนกันทุกอย่างห่างกันไม่ถึง 1 นาที · ลากไฟล์ PDF มาวางที่กล่องนี้ได้</p>
+        <div class="actions">
+          <button type="button" class="btn" id="dupRun">ตรวจบิลวันที่เลือก</button>
+          <label class="btn ghost" id="dupDrop">📄 ตรวจจาก PDF ระบบเดิม<input type="file" id="dupPdf" accept="application/pdf,.pdf" hidden></label>
+        </div>
+        <div id="dupOut" hidden></div>
+      </div>
+    </details>
   </section>
 
   <!-- ========== ค้างจ่าย ========== -->
@@ -164,6 +170,11 @@
       <label>ชื่อร้าน<input name="shop" required></label>
       <label>พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก)<input name="promptpay" inputmode="numeric" placeholder="เช่น 0812345678"></label>
       <label>ปุ่มราคาด่วน (คั่นด้วยจุลภาค)<input name="quick" inputmode="decimal" placeholder="20, 25, 29, 39"></label>
+      <label>ถามก่อนใส่ตะกร้า เมื่อคีย์ราคาเกิน (บาท, ใส่ 0 = ไม่ถาม)<input name="maxPrice" inputmode="numeric" placeholder="300"></label>
+      <h3 class="sec">🔒 เจ้าของร้าน</h3>
+      <label><span id="pinLabel">PIN เจ้าของร้าน (ตัวเลข 4–8 หลัก)</span><input name="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="ว่างไว้ = ไม่เปลี่ยน"></label>
+      <label class="check" id="noPinRow"><input type="checkbox" name="noPin"> เลิกใช้ PIN (ทุกคนเปิดรายงานและตั้งค่าได้)</label>
+      <p class="hint">เมื่อตั้ง PIN แล้ว หน้ารายงาน ตั้งค่า และการยกเลิกบิล ต้องใส่ PIN ก่อน กลับไปหน้าขายเมื่อไรจะล็อกเองอัตโนมัติ</p>
       <h3 class="sec">🧾 ใบเสร็จ</h3>
       <label>หัวใบเสร็จ (ที่อยู่ เบอร์โทร เลขผู้เสียภาษี ฯลฯ บรรทัดละเรื่อง)<textarea name="rcHead" rows="3" placeholder="123 ตลาดนัด ซอย 5&#10;โทร 081-234-5678"></textarea></label>
       <label>ท้ายใบเสร็จ<textarea name="footer" rows="2" placeholder="ขอบคุณที่อุดหนุนค่ะ"></textarea></label>
@@ -171,7 +182,7 @@
       <h3 class="sec">⚙️ อื่นๆ</h3>
       <label class="check"><input type="checkbox" name="wake"> ไม่ให้จอดับระหว่างเปิดหน้านี้</label>
       <label class="check"><input type="checkbox" name="sound"> เสียงติ๊ดตอนสแกน/เลือกสินค้า</label>
-      <button class="btn">บันทึก</button>
+      <div class="save-bar"><button class="btn">บันทึก</button><span class="hint" id="setState" role="status"></span></div>
     </form>
     <div class="rc-side">
       <h3>ตัวอย่างใบเสร็จ</h3>
@@ -194,6 +205,7 @@
 <dialog id="dlg"><form method="dialog" class="dlg" id="dlgBody"></form></dialog>
 <div id="printArea" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" id="sr" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="app.js"></script>

@@ -21,7 +21,7 @@ function demoData() {
   let n = 0;
   const P = (name, price, cat, emoji, stock) => ({ id: uid(), name, price, cat, emoji, stock, low: 3, barcode: '2000000000' + String(++n).padStart(3, '0'), fav: false });
   return {
-    settings: { shop: 'Shopfin', promptpay: '0812345678', footer: 'ขอบคุณที่อุดหนุนนะคะ 🎀', rcHead: '', rcQr: false, wake: false, sound: true, quick: DEFAULT_QUICK },
+    settings: { shop: 'Shopfin', promptpay: '0812345678', footer: 'ขอบคุณที่อุดหนุนนะคะ 🎀', rcHead: '', rcQr: false, wake: false, sound: true, quick: DEFAULT_QUICK, maxPrice: 300, pinHash: '' },
     products: [
       P('ฟองน้ำล้างจาน (แพ็ค 3)', 20, 'ครัว', '🧽', 30),
       P('ถุงมือยาง', 25, 'ครัว', '🧤', 18),
@@ -46,7 +46,7 @@ function demoData() {
       P('กิ๊บติดผม', 20, 'จิปาถะ', '🎀', 45),
       P('ร่มพับ', 89, 'จิปาถะ', '☂️', 7),
     ],
-    bills: [], held: [], shifts: [], seq: 0, cart: { items: [], disc: null }
+    bills: [], held: [], shifts: [], debtPays: [], seq: 0, cart: { items: [], disc: null }
   };
 }
 
@@ -56,7 +56,7 @@ if (!S || !Array.isArray(S.products)) S = demoData();
 function fixData() { // ข้อมูลจากไฟล์สำรองรุ่นเก่าอาจไม่มีบางช่อง
   const d = demoData();
   S.settings = { ...d.settings, ...S.settings }; if (!Array.isArray(S.settings.quick) || !S.settings.quick.length) S.settings.quick = DEFAULT_QUICK;
-  for (const k of ['bills', 'held', 'shifts']) if (!Array.isArray(S[k])) S[k] = [];
+  for (const k of ['bills', 'held', 'shifts', 'debtPays']) if (!Array.isArray(S[k])) S[k] = [];
   S.seq ??= 0; S.cart ??= { items: [], disc: null };
 }
 fixData();
@@ -81,10 +81,48 @@ function toast(msg, undo) {
   t.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2400);
 }
+// ประกาศให้โปรแกรมอ่านหน้าจอ (ไม่เห็นบนจอ)
+function say(text) { const s = $('#sr'); s.textContent = ''; setTimeout(() => { s.textContent = text; }, 30); }
+// ข้อความผิดพลาดใต้ช่องกรอก: บอกว่าผิดอะไร แล้วโฟกัสกลับไปที่ช่อง
+function fieldErr(inp, msg) {
+  inp.setAttribute('aria-invalid', 'true');
+  let m = inp.parentElement.querySelector('.err');
+  if (!m) {
+    m = document.createElement('small'); m.className = 'err'; m.setAttribute('role', 'alert');
+    m.id = (inp.id || inp.name || 'f') + '-err'; inp.after(m); inp.setAttribute('aria-describedby', m.id);
+  }
+  m.textContent = msg; inp.focus();
+  inp.addEventListener('input', () => { inp.removeAttribute('aria-invalid'); inp.removeAttribute('aria-describedby'); m.remove(); }, { once: true });
+  return false;
+}
+const thaiDate = day => new Date(day + 'T00:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
+/* ---------- โหมดเจ้าของร้าน: PIN ล็อกหน้ารายงาน ตั้งค่า และการยกเลิกบิล ---------- */
+// เก็บแบบแฮช ไม่เก็บตัวเลขตรงๆ (กันคนเปิดดูไฟล์สำรอง ไม่ได้กันแฮกเกอร์)
+const hashPin = p => { let h = 2166136261; for (const c of 'shopfin:' + p) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+let ownerOn = false;
+const LOCKED = ['report', 'settings'];
+const needPin = () => !!S.settings.pinHash && !ownerOn;
+function paintLocks() { $$('.tab[data-lock]').forEach(b => b.classList.toggle('locked', needPin())); }
+function ownerGate(then) {
+  if (!needPin()) return then();
+  openDlg(`${head('🔒 สำหรับเจ้าของร้าน')}<p class="hint">ใส่ PIN เจ้าของร้าน เพื่อดูรายงาน ตั้งค่า หรือยกเลิกบิล</p>
+    <label>PIN<input class="big-input" id="pin" type="password" inputmode="numeric" autocomplete="off"></label>
+    <div class="foot"><button type="button" class="btn" id="pinOk" data-primary>ปลดล็อก</button></div>`, f => {
+    const i = f.querySelector('#pin'); i.focus();
+    f.querySelector('#pinOk').onclick = () => {
+      if (hashPin(i.value.trim()) !== S.settings.pinHash) { i.value = ''; return fieldErr(i, 'PIN ไม่ถูก ลองใหม่อีกครั้ง'); }
+      ownerOn = true; paintLocks(); closeDlg(); then();
+    };
+  });
+}
 
 /* ---------- เมนู ---------- */
 let view = 'sell';
 function go(v) {
+  if (LOCKED.includes(v) && needPin()) return ownerGate(() => go(v));
+  if (view === 'settings' && v !== 'settings' && setDirty) return confirmLeave(v);
+  if (v === 'sell' && ownerOn) { ownerOn = false; paintLocks(); } // กลับหน้าขาย = ล็อกเอง
   view = v;
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'view-' + v));
@@ -168,25 +206,31 @@ document.addEventListener('click', e => { const g = e.target.closest('[data-go]'
 let mode = 'keys';
 function setMode(m) {
   mode = m;
-  $$('.mode-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $$('.mode-btn').forEach(b => { const on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   $('#pane-keys').classList.toggle('on', m === 'keys');
   $('#pane-items').classList.toggle('on', m === 'items');
   if (m === 'items') renderGrid();
 }
 $$('.mode-btn').forEach(b => b.onclick = () => { setMode(b.dataset.mode); if (b.dataset.mode === 'items' && !isTouch) $('#search').focus(); });
+// ลูกศรซ้าย/ขวาสลับแท็บ ตามแบบแผนของ tablist
+$('.mode-tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  const next = mode === 'keys' ? 'items' : 'keys'; setMode(next); $(`#tab-${next}`).focus();
+});
 
-/* ปุ่มราคาด่วน: แตะครั้งเดียวใส่ตะกร้า + บอกว่าวันนี้ขายราคานี้ไปกี่ชิ้นแล้ว */
+/* ปุ่มราคาด่วน: แตะครั้งเดียวใส่ตะกร้า  คอม: Alt+1 … Alt+0 = ปุ่มที่ 1–10 */
+const hotkey = i => i < 9 ? String(i + 1) : i === 9 ? '0' : '';
 function renderQuick() {
-  $('#quick').innerHTML = S.settings.quick.map(p => `<button type="button" class="qp" data-p="${p}">฿${p}</button>`).join('');
+  $('#quick').innerHTML = S.settings.quick.map((p, i) => `<button type="button" class="qp" data-p="${p}"${hotkey(i) ? ` aria-keyshortcuts="Alt+${hotkey(i)}"` : ''}>฿${p}${hotkey(i) ? `<span class="hk" aria-hidden="true">Alt+${hotkey(i)}</span>` : ''}</button>`).join('');
 }
-$('#quick').addEventListener('click', e => {
-  const b = e.target.closest('[data-p]'); if (!b) return;
-  // พิมพ์จำนวนแล้วกด × ไว้ก่อน เช่น "3×" แล้วแตะ ฿20 = 3 ชิ้น (ต้องมี × กันแตะพลาดแล้วได้ 20 ชิ้น)
+function quickAdd(price) {
+  // พิมพ์จำนวนแล้วกด x ไว้ก่อน เช่น "3x" แล้วแตะ ฿20 = 3 ชิ้น (ต้องมี x กันแตะพลาดแล้วได้ 20 ชิ้น)
   const m = entry.value.trim().match(/^(\d+(?:\.\d+)?)\s*[×x*]$/i);
   const qty = m && +m[1] > 0 ? +m[1] : 1;
-  addKeyed(+b.dataset.p, qty);
+  addKeyed(price, qty);
   entry.value = ''; updateEntryLabel(); focusEntry();
-});
+}
+$('#quick').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) quickAdd(+b.dataset.p); });
 
 
 /* อ่านสิ่งที่พิมพ์: "25" = ราคา, "3×25" = 3 ชิ้น ชิ้นละ 25, ตัวเลขยาว = บาร์โค้ด, ตัวหนังสือ = ค้นหา */
@@ -221,10 +265,24 @@ function submitEntry() {
   const p = parseEntry(entry.value);
   if (p.kind === 'empty' || p.kind === 'partial') return focusEntry();
   if (p.kind === 'product') addToCart(p.prod.id, p.qty);
-  else if (p.kind === 'price') addKeyed(p.price, p.qty);
+  else if (p.kind === 'price') {
+    if (S.settings.maxPrice > 0 && p.price > S.settings.maxPrice) { const raw = entry.value; entry.value = ''; updateEntryLabel(); return confirmBigPrice(p, raw); }
+    addKeyed(p.price, p.qty);
+  }
   else if (p.kind === 'unknown') { entry.value = ''; updateEntryLabel(); return unknownBarcode(p.code, p.qty); }
   else { $('#search').value = p.text; setMode('items'); }
   entry.value = ''; updateEntryLabel(); focusEntry();
+}
+
+// ราคาสูงผิดปกติ (เช่นพิมพ์ 250 แทน 25) ถามก่อนใส่ตะกร้า
+function confirmBigPrice(p, raw) {
+  openDlg(`${head('ราคานี้ถูกไหม?')}<div class="due"><div class="k">${p.qty > 1 ? p.qty + ' ชิ้น × ' : ''}ราคาที่คีย์</div><div class="v">${baht(p.price)}</div></div>
+    <p class="hint">สูงกว่า ${baht(S.settings.maxPrice)} ที่ตั้งไว้ (เปลี่ยนได้ในตั้งค่า)</p>
+    <div class="foot"><button type="button" class="btn ghost" id="bpFix">แก้ราคา</button><button type="button" class="btn" id="bpOk" data-primary>ใช่ ใส่ตะกร้า</button></div>`, f => {
+    f.querySelector('#bpOk').onclick = () => { closeDlg(); addKeyed(p.price, p.qty); };
+    f.querySelector('#bpFix').onclick = () => { closeDlg(); entry.value = raw; updateEntryLabel(); setTimeout(() => entry.focus(), 0); };
+    f.querySelector('#bpOk').focus();
+  });
 }
 
 function addKeyed(price, qty = 1) {
@@ -242,7 +300,7 @@ function unknownBarcode(code, qty) {
     <label>ชื่อสินค้า (ไม่ใส่ก็ได้)<input id="ubn" placeholder="เช่น แก้วลายหมี"></label>
     <div class="foot"><button type="button" class="btn ghost" id="ubonce">ขายครั้งนี้ ไม่บันทึก</button><button type="button" class="btn" id="ubsave">บันทึก + ใส่ตะกร้า</button></div>`, f => {
     const pi = f.querySelector('#ubp'); pi.focus();
-    const price = () => { const v = parseFloat(pi.value); if (!(v > 0)) { pi.focus(); return 0; } return r2(v); };
+    const price = () => { const v = parseFloat(pi.value); if (!(v > 0)) { fieldErr(pi, 'ใส่ราคามากกว่า 0 บาท'); return 0; } return r2(v); };
     f.querySelector('#ubonce').onclick = () => { const v = price(); if (v) { addKeyed(v, qty); closeDlg(); } };
     const ok = () => {
       const v = price(); if (!v) return;
@@ -306,14 +364,16 @@ function discAmount(sub) {
 const cartSub = () => r2(S.cart.items.reduce((s, i) => s + i.price * i.qty, 0));
 const cartTotal = () => { const sub = cartSub(); return Math.max(0, r2(sub - discAmount(sub))); };
 
+let lastPid = null; // บรรทัดที่เพิ่งใส่ล่าสุด: ปุ่ม + / - / Delete บนคีย์บอร์ดจะทำกับบรรทัดนี้
 function renderCart(flashId) {
   const items = S.cart.items, sub = cartSub(), disc = discAmount(sub), total = cartTotal();
   const qty = r2(items.reduce((s, i) => s + i.qty, 0));
+  if (flashId) lastPid = flashId;
   $('#lines').innerHTML = items.map((i, n) => `<li class="line${i.pid === flashId ? ' flash' : ''}" data-n="${n}">
       <div><div class="nm">${esc(i.name)}</div><div class="unit">${baht(i.price)} × ${i.qty}</div></div>
       <div class="amt">${baht(i.price * i.qty)}</div>
-      <div class="qty"><button type="button" data-a="-" aria-label="ลดจำนวน">−</button><input class="n" value="${i.qty}" inputmode="decimal" aria-label="จำนวน"><button type="button" data-a="+" aria-label="เพิ่มจำนวน">+</button>
-      <button type="button" class="del" data-a="x" aria-label="ลบรายการ">✕</button></div></li>`).join('');
+      <div class="qty"><button type="button" data-a="-" aria-label="ลดจำนวน ${esc(i.name)}">−</button><input class="n" value="${i.qty}" inputmode="decimal" aria-label="จำนวน ${esc(i.name)}"><button type="button" data-a="+" aria-label="เพิ่มจำนวน ${esc(i.name)}">+</button>
+      <button type="button" class="del" data-a="x" aria-label="ลบ ${esc(i.name)}">✕</button></div></li>`).join('');
   $('#cartEmpty').hidden = items.length > 0;
   $('#lines').hidden = !items.length;
   $('#sub').textContent = baht(sub);
@@ -321,23 +381,35 @@ function renderCart(flashId) {
   $('#discShow').textContent = disc ? '−' + baht(disc) + (S.cart.disc.type === '%' ? ` (${S.cart.disc.value}%)` : '') : '';
   $('#total').textContent = baht(total);
   $('#cartHeadTotal').textContent = baht(total);
-  $('#cartQty').textContent = qty;
-  $('#payBtn').disabled = !items.length;
+  $('#cartQty').textContent = qty; $('#cartQtyM').textContent = qty;
+  $('#payBtn').disabled = $('#payMini').disabled = !items.length;
   $('#heldCount').textContent = S.held.length;
   const fl = $('#lines .flash'); if (fl) fl.scrollIntoView({ block: 'nearest' });
+  const added = flashId && items.find(i => i.pid === flashId);
+  if (added) {
+    $('#cartLast').textContent = `+ ${added.name} (${added.qty})`;
+    const h = $('#cartHead'); h.classList.remove('bump'); void h.offsetWidth; h.classList.add('bump'); // มือถือ: แถบล่างเด้งให้เห็นว่าเข้าแล้ว
+    say(`เพิ่ม ${added.name} จำนวน ${added.qty} รวม ${baht(total)}`);
+  } else if (!items.length) $('#cartLast').textContent = '';
 }
 
+// a: '+' | '-' | 'x'
+function lineAct(n, a) {
+  const line = S.cart.items[n]; if (!line) return;
+  if (a === '+') line.qty = r2(line.qty + 1);
+  if (a === '-') line.qty = r2(line.qty - 1);
+  if (a === 'x' || line.qty <= 0) {
+    const removed = S.cart.items.splice(n, 1)[0];
+    if (a === '-') removed.qty = 1; // ย้อนกลับแล้วได้ 1 ชิ้นคืน ไม่ใช่ 0
+    toast(`ลบ ${removed.name} แล้ว`, () => { S.cart.items.splice(n, 0, removed); save(); renderCart(); if (mode === 'items') renderGrid(); });
+    save(); renderCart(); say(`ลบ ${removed.name} แล้ว`);
+  } else if (a === '+') { save(); renderCart(line.pid); }
+  else { save(); renderCart(); say(`${line.name} เหลือ ${line.qty}`); }
+  if (mode === 'items') renderGrid();
+}
 $('#lines').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  const n = +b.closest('.line').dataset.n, line = S.cart.items[n];
-  if (b.dataset.a === '+') line.qty = r2(line.qty + 1);
-  if (b.dataset.a === '-') line.qty = r2(line.qty - 1);
-  if (b.dataset.a === 'x' || line.qty <= 0) {
-    const removed = S.cart.items.splice(n, 1)[0];
-    if (b.dataset.a === '-') removed.qty = 1; // ย้อนกลับแล้วได้ 1 ชิ้นคืน ไม่ใช่ 0
-    toast(`ลบ ${removed.name} แล้ว`, () => { S.cart.items.splice(n, 0, removed); save(); renderCart(); if (mode === 'items') renderGrid(); });
-  }
-  save(); renderCart(); if (mode === 'items') renderGrid();
+  lineAct(+b.closest('.line').dataset.n, b.dataset.a);
 });
 $('#lines').addEventListener('change', e => {
   if (!e.target.classList.contains('n')) return;
@@ -345,7 +417,11 @@ $('#lines').addEventListener('change', e => {
   if (v > 0) S.cart.items[n].qty = r2(v); else S.cart.items.splice(n, 1);
   save(); renderCart(); if (mode === 'items') renderGrid();
 });
-$('#cartToggle').onclick = () => { const o = $('#cart').classList.toggle('open'); $('#cartToggle').setAttribute('aria-expanded', o); };
+// มือถือ: ตะกร้าเป็นแผ่นเลื่อนขึ้นจากล่าง มีพื้นมืดด้านหลัง แตะพื้นมืดหรือกด Esc เพื่อปิด
+function setCartOpen(o) { $('#cart').classList.toggle('open', o); $('#cartToggle').setAttribute('aria-expanded', o); $('#scrim').hidden = !o; }
+$('#cartToggle').onclick = () => setCartOpen(!$('#cart').classList.contains('open'));
+$('#scrim').onclick = () => setCartOpen(false);
+$('#payMini').onclick = () => openPay();
 
 $('#clearBtn').onclick = () => {
   if (!S.cart.items.length) return;
@@ -356,16 +432,24 @@ $('#clearBtn').onclick = () => {
 
 /* ---------- dialog helper ---------- */
 const dlg = $('#dlg');
+// ปุ่มปิด ✕ อยู่ท้ายสุดของ dialog (ลำดับ Tab สุดท้าย) จะได้ไม่ถูกโฟกัสก่อนแล้วโดน Enter ปิดทิ้ง
 function openDlg(html, onReady, wide = false) {
-  $('#dlgBody').innerHTML = html;
+  $('#dlgBody').innerHTML = html + '<button class="x" value="close" aria-label="ปิด">✕</button>';
   dlg.classList.toggle('wide', wide);
+  const t = $('#dlgBody').querySelector('h3, [data-title]');
+  if (t) { t.id ||= 'dlgT'; dlg.setAttribute('aria-labelledby', t.id); } else dlg.removeAttribute('aria-labelledby');
   if (!dlg.open) dlg.showModal();
   onReady?.($('#dlgBody'));
 }
 const closeDlg = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 dlg.addEventListener('close', () => setTimeout(focusEntry, 0));
-const head = t => `<h3>${t}<button class="x" value="close" aria-label="ปิด">✕</button></h3>`;
+// Enter ในช่องกรอก = กดปุ่มหลักของ dialog (ไม่ใช่ปิด dialog)
+$('#dlgBody').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.defaultPrevented) return;
+  e.preventDefault(); $('#dlgBody').querySelector('[data-primary]:not(:disabled)')?.click();
+});
+const head = t => `<h3>${t}</h3>`;
 
 /* ---------- ส่วนลด ---------- */
 $('#discBtn').onclick = () => {
@@ -373,12 +457,12 @@ $('#discBtn').onclick = () => {
   const d = S.cart.disc || { type: '฿', value: '' };
   openDlg(`${head('ส่วนลดท้ายบิล')}
     <div class="methods" style="grid-template-columns:1fr 1fr">
-      <button type="button" data-t="฿" class="${d.type === '฿' ? 'on' : ''}"><span>฿</span>ลดเป็นบาท</button>
-      <button type="button" data-t="%" class="${d.type === '%' ? 'on' : ''}"><span>%</span>ลดเป็นเปอร์เซ็นต์</button></div>
+      <button type="button" data-t="฿" class="${d.type === '฿' ? 'on' : ''}" aria-pressed="${d.type === '฿'}"><span>฿</span>ลดเป็นบาท</button>
+      <button type="button" data-t="%" class="${d.type === '%' ? 'on' : ''}" aria-pressed="${d.type === '%'}"><span>%</span>ลดเป็นเปอร์เซ็นต์</button></div>
     <input class="big-input" id="dv" inputmode="decimal" value="${d.value}" placeholder="0" aria-label="ส่วนลด">
     <div class="foot"><button type="button" class="btn ghost" id="dclr">ไม่ลด</button><button type="button" class="btn" id="dok">ตกลง</button></div>`, f => {
     let t = d.type;
-    f.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { t = b.dataset.t; f.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); });
+    f.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { t = b.dataset.t; f.querySelectorAll('[data-t]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
     const dv = f.querySelector('#dv'); dv.focus();
     f.querySelector('#dclr').onclick = () => { S.cart.disc = null; save(); renderCart(); closeDlg(); };
     const ok = () => { const v = parseFloat(dv.value) || 0; S.cart.disc = v > 0 ? { type: t, value: t === '%' ? Math.min(v, 100) : v } : null; save(); renderCart(); closeDlg(); };
@@ -427,22 +511,31 @@ function openPay() {
   const notes = [...new Set([total, up(10), up(20), up(50), up(100), up(500), up(1000)])].filter(n => n >= total).sort((a, b) => a - b).slice(0, 6);
   openDlg(`${head('รับเงิน')}
     <div class="due"><div class="k">ยอดที่ต้องจ่าย</div><div class="v">${baht(total)}</div></div>
-    <div class="methods">${Object.entries({ cash: '💵', qr: '📱', transfer: '💳', debt: '📒' }).map(([k, i]) => `<button type="button" data-m="${k}" class="${k === method ? 'on' : ''}"><span>${i}</span>${PAY[k]}</button>`).join('')}</div>
+    <div class="methods" role="group" aria-label="จ่ายด้วย">${Object.entries({ cash: '💵', qr: '📱', transfer: '💳', debt: '📒' }).map(([k, i]) => `<button type="button" data-m="${k}" class="${k === method ? 'on' : ''}" aria-pressed="${k === method}"><span aria-hidden="true">${i}</span>${PAY[k]}</button>`).join('')}</div>
     <div id="pm"></div>
     <div class="foot"><button type="button" class="btn good" id="confirmPay" style="flex:1;min-height:56px;font-size:1.15rem">✔ ยืนยันรับเงิน</button></div>`, f => {
     const pm = f.querySelector('#pm'), ok = f.querySelector('#confirmPay');
-    let cash = total, customer = '';
+    // ไม่ใส่ยอดพอดีไว้ให้ก่อน: ต้องแตะแบงค์ที่ลูกค้าให้ หรือพิมพ์จำนวน (กันกด Enter ผ่านแล้วทอนผิด)
+    let cash = null, customer = '';
     const paint = () => {
-      f.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === method));
+      f.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === method); b.setAttribute('aria-pressed', b.dataset.m === method); });
       if (method === 'cash') {
-        pm.innerHTML = `<div class="cashpad">${notes.map((n, i) => `<button type="button" data-c="${n}" class="${i === 0 ? 'exact' : ''}">${i === 0 ? 'พอดี' : baht(n)}</button>`).join('')}</div>
-          <label>รับเงินมา<input class="big-input" id="cashIn" inputmode="decimal" value="${cash}"></label>
-          <div class="change" id="chg"><span>เงินทอน</span><span class="v"></span></div>`;
+        pm.innerHTML = `<div class="cashpad" role="group" aria-label="ลูกค้าให้เงินมา">${notes.map((n, i) => `<button type="button" data-c="${n}" aria-pressed="false">${i === 0 ? `พอดี <small>${baht(n)}</small>` : baht(n)}</button>`).join('')}</div>
+          <label>รับเงินมา (แตะแบงค์ หรือพิมพ์จำนวน)<input class="big-input" id="cashIn" inputmode="decimal" placeholder="0" value="${cash ?? ''}"></label>
+          <div class="change" id="chg" aria-live="polite"><span>เงินทอน</span><span class="v"></span></div>`;
         const inp = pm.querySelector('#cashIn');
-        const upd = () => { cash = parseFloat(inp.value) || 0; const ch = r2(cash - total), box = pm.querySelector('#chg'); box.classList.toggle('short', ch < 0); box.firstElementChild.textContent = ch < 0 ? 'ยังขาดอีก' : 'เงินทอน'; box.lastElementChild.textContent = baht(Math.abs(ch)); ok.disabled = ch < 0; };
-        pm.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { inp.value = b.dataset.c; upd(); });
-        inp.oninput = upd; inp.onfocus = () => inp.select(); inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } };
-        upd(); setTimeout(() => inp.focus(), 50);
+        const upd = () => {
+          const raw = inp.value.trim(); cash = raw ? parseFloat(raw.replace(/,/g, '')) || 0 : null;
+          pm.querySelectorAll('[data-c]').forEach(b => { const on = cash !== null && +b.dataset.c === cash; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+          const box = pm.querySelector('#chg');
+          if (cash === null) { box.className = 'change wait'; box.firstElementChild.textContent = 'ลูกค้าให้เงินมาเท่าไร?'; box.lastElementChild.textContent = '—'; ok.disabled = true; return; }
+          const ch = r2(cash - total); box.className = 'change' + (ch < 0 ? ' short' : '');
+          box.firstElementChild.textContent = ch < 0 ? 'ยังขาดอีก' : 'เงินทอน'; box.lastElementChild.textContent = baht(Math.abs(ch)); ok.disabled = ch < 0;
+        };
+        // แตะแบงค์แล้วย้ายไปปุ่มยืนยัน กด Enter ต่อได้เลย
+        pm.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { inp.value = b.dataset.c; upd(); ok.focus(); });
+        inp.oninput = upd; inp.onfocus = () => inp.select(); inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!ok.disabled) ok.click(); } };
+        upd(); if (!isTouch) inp.focus(); // มือถือ/แท็บเล็ต: ไม่เด้งคีย์บอร์ดบังปุ่มแบงค์
       } else if (method === 'qr') {
         const id = S.settings.promptpay;
         pm.innerHTML = id ? `<div class="qrbox">${qrSvg(promptPayPayload(id, total))}<div class="pp">PromptPay · ${esc(id)}</div><div class="amt">${baht(total)}</div></div><p class="hint">ให้ลูกค้าสแกน แล้วดูสลิปให้ยอดตรงก่อนกดยืนยัน</p>`
@@ -451,15 +544,29 @@ function openPay() {
       } else if (method === 'transfer') {
         pm.innerHTML = `<p class="hint">รับโอนเข้าบัญชีหรือรูดบัตรด้วยเครื่องของธนาคาร แล้วกดยืนยัน</p>`; ok.disabled = false;
       } else {
-        const names = [...new Set(S.bills.filter(b => b.pay.method === 'debt' && !b.void && !b.pay.paidAt).map(b => b.pay.customer))];
-        pm.innerHTML = `<label>ชื่อลูกค้าที่ค้าง<input id="cust" list="custList" value="${esc(customer)}" placeholder="เช่น ป้าแดง ซอย 3"></label><datalist id="custList">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
-        const c = pm.querySelector('#cust'); c.oninput = () => { customer = c.value.trim(); ok.disabled = !customer; }; ok.disabled = !customer; c.focus();
+        const names = [...new Set(debts().map(b => b.pay.customer))];
+        pm.innerHTML = `<label>ชื่อลูกค้าที่ค้าง<input id="cust" list="custList" value="${esc(customer)}" placeholder="เช่น ป้าแดง ซอย 3"></label><datalist id="custList">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+          ${names.length ? `<div class="name-chips" role="group" aria-label="ลูกค้าที่ค้างอยู่ แตะเพื่อเลือก">${names.slice(0, 8).map(n => `<button type="button" class="chip" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
+          <p class="name-warn" id="custWarn" hidden></p>`;
+        const c = pm.querySelector('#cust'), warn = pm.querySelector('#custWarn');
+        const pick = n => { c.value = n; check(); };
+        // ชื่อคล้ายคนที่ค้างอยู่แล้ว (พิมพ์ผิด/เว้นวรรคต่าง) ถามก่อน จะได้ไม่แยกเป็นสองบัญชี
+        const check = () => {
+          customer = c.value.trim(); ok.disabled = !customer;
+          const same = customer && names.find(n => n !== customer && similarName(n, customer));
+          warn.hidden = !same;
+          if (same) { warn.innerHTML = `มีชื่อ <b>${esc(same)}</b> ค้างอยู่แล้ว คนเดียวกันไหม? <button type="button" class="link" data-n="${esc(same)}">ใช้ชื่อนี้</button>`; }
+        };
+        pm.onclick = e => { const b = e.target.closest('[data-n]'); if (b) pick(b.dataset.n); };
+        c.oninput = check; check(); if (!isTouch) c.focus();
+        c.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!ok.disabled) ok.click(); } };
       }
     };
     f.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { method = b.dataset.m; paint(); });
     paint();
     ok.onclick = () => {
       if (ok.dataset.busy) return; // กันกดซ้ำ = กันบิลเบิ้ล
+      if (method === 'cash' && (cash === null || cash < total)) return;
       ok.dataset.busy = '1'; ok.disabled = true;
       const bill = checkout(method, method === 'cash' ? cash : total, customer);
       showDone(bill);
@@ -467,7 +574,19 @@ function openPay() {
   });
 }
 
+const lev = (a, b) => { // ระยะแก้ไขของสองคำ (พิมพ์ผิด 1 ตัว = 1)
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] !== b[j - 1]));
+  return d[a.length][b.length];
+};
+function similarName(a, b) {
+  a = norm(a); b = norm(b);
+  return a === b || (Math.min(a.length, b.length) >= 3 && (a.includes(b) || b.includes(a))) || (a.length >= 3 && lev(a, b) <= 1);
+}
+
 function checkout(method, received, customer) {
+  if (method === 'debt') { const ex = debts().map(b => b.pay.customer).find(n => norm(n) === norm(customer)); if (ex) customer = ex; }
   const items = S.cart.items.map(i => ({ ...i }));
   const sub = r2(items.reduce((s, i) => s + i.price * i.qty, 0));
   const disc = discAmount(sub), total = Math.max(0, r2(sub - disc));
@@ -481,20 +600,21 @@ function checkout(method, received, customer) {
   items.forEach(i => { const p = S.products.find(x => x.id === i.pid); if (p) p.stock = r2(p.stock - i.qty); });
   S.bills.push(bill);
   S.cart = { items: [], disc: null };
-  save(); renderCart(); renderGrid(); renderQuick(); renderDash(); $('#cart').classList.remove('open'); updateDebtPill();
+  save(); renderCart(); renderGrid(); renderQuick(); renderDash(); setCartOpen(false); updateDebtPill();
   return bill;
 }
 
 function showDone(bill) {
   const cash = bill.pay.method === 'cash';
   openDlg(`<div class="done-wrap">
-    <div class="done"><div class="mel" aria-hidden="true"></div>
-      <div><b>ขายสำเร็จ</b> · บิล ${bill.no}</div>
+    <div class="done">
+      <div class="done-t" data-title><span class="mel" aria-hidden="true"></span><span><b>ขายสำเร็จ</b><br><span class="hint">บิล ${bill.no}</span></span></div>
       ${cash ? `<div class="k">ทอนเงิน</div><div class="v">${baht(bill.pay.change)}</div><div class="meta"><span class="tag">รับมา ${baht(bill.pay.received)}</span><span class="tag">ยอด ${baht(bill.total)}</span></div>`
         : `<div class="k">${PAY[bill.pay.method]}${bill.pay.customer ? ' · ' + esc(bill.pay.customer) : ''}</div><div class="v">${baht(bill.total)}</div>`}
       <div class="acts">
         <button type="button" class="btn" id="nxt">บิลถัดไป ➜</button>
         <button type="button" class="btn ghost" id="prt">🖨️ พิมพ์ใบเสร็จ</button>
+        <button type="button" class="link danger" id="undoBill">คิดเงินผิด? ยกเลิกบิลนี้</button>
       </div>
     </div>
     <div class="rc-col"><div class="rc-h"><span>ตัวอย่างใบเสร็จ</span><button type="button" class="link" id="rcEdit">✏️ แก้ข้อความ</button></div>
@@ -502,6 +622,7 @@ function showDone(bill) {
   </div>`, f => {
     f.querySelector('#prt').onclick = () => printReceipt(bill);
     f.querySelector('#nxt').onclick = closeDlg;
+    f.querySelector('#undoBill').onclick = () => ownerGate(() => voidBill(bill));
     f.querySelector('#rcEdit').onclick = () => { closeDlg(); go('settings'); setTimeout(() => $('#setForm').rcHead.focus(), 50); };
     f.querySelector('#nxt').focus();
   }, true);
@@ -560,7 +681,7 @@ $('#scanBtn').onclick = async () => {
   if (!('BarcodeDetector' in window)) return toast('เบราว์เซอร์นี้สแกนด้วยกล้องไม่ได้ ใช้ Chrome บน Android หรือเครื่องยิงบาร์โค้ดแทน');
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
-  catch { return toast('เปิดกล้องไม่ได้'); }
+  catch { return toast('เปิดกล้องไม่ได้ ลองกด “อนุญาต” กล้องที่แถบที่อยู่เว็บ หรือใช้เครื่องยิงบาร์โค้ดแทน'); }
   const det = new BarcodeDetector();
   let on = true;
   openDlg(`${head('สแกนบาร์โค้ด')}<video class="scan" autoplay playsinline muted></video><p class="hint">เล็งบาร์โค้ดให้อยู่กลางจอ สแกนได้ต่อเนื่อง</p>`, f => {
@@ -588,10 +709,10 @@ function renderProducts() {
   const q = norm($('#prodSearch').value);
   const list = S.products.filter(p => !q || norm(p.name + p.cat + p.barcode).includes(q));
   $('#prodRows').innerHTML = list.map(p => `<tr data-id="${p.id}">
-      <td><button class="star-btn${p.fav ? ' on' : ''}" data-fav title="ปักไว้หน้าขาย">⭐</button></td>
+      <td><button class="star-btn${p.fav ? ' on' : ''}" data-fav title="ปักไว้หน้าขาย" aria-pressed="${!!p.fav}" aria-label="ปักไว้หน้าขาย: ${esc(p.name)}">⭐</button></td>
       <td>${esc(p.emoji)} <b>${esc(p.name)}</b>${p.barcode ? `<br><span class="hint">${esc(p.barcode)}</span>` : ''}</td>
       <td>${esc(p.cat)}</td><td class="r">${baht(p.price)}</td>
-      <td class="r ${p.stock <= 0 ? 'stock-out' : p.stock <= p.low ? 'stock-low' : ''}">${p.stock}</td>
+      <td class="r ${p.stock <= 0 ? 'stock-out' : p.stock <= p.low ? 'stock-low' : ''}">${p.stock}${p.stock <= 0 ? ' <span class="tag void">หมด</span>' : p.stock <= p.low ? ' <span class="tag debt">ใกล้หมด</span>' : ''}</td>
       <td class="r"><button class="btn sm ghost" data-in>+ รับของ</button> <button class="btn sm ghost" data-ed>แก้ไข</button></td></tr>`).join('')
     || '<tr><td colspan="6" class="empty">ไม่มีสินค้า</td></tr>';
   const low = S.products.filter(p => p.stock <= p.low);
@@ -617,12 +738,12 @@ function editProduct(p, preset = {}) {
     <div class="row2"><label>หมวด<input id="pc" list="catList" value="${esc(p.cat)}"></label><label>บาร์โค้ด<input id="pb" value="${esc(p.barcode)}" inputmode="numeric"></label></div>
     <datalist id="catList">${catList.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
     <div class="row2"><label>สต็อกตอนนี้<input id="ps" inputmode="decimal" value="${p.stock}"></label><label>เตือนเมื่อเหลือ ≤<input id="pl" inputmode="numeric" value="${p.low}"></label></div>
-    <div class="foot">${isNew ? '' : '<button type="button" class="btn danger" id="pdel">ลบ</button>'}<button type="button" class="btn" id="pok">บันทึก</button></div>`, f => {
+    <div class="foot">${isNew ? '' : '<button type="button" class="btn danger" id="pdel">ลบ</button>'}<button type="button" class="btn" id="pok" data-primary>บันทึก</button></div>`, f => {
     f.querySelector(isNew && !p.name ? '#pn' : '#pp').focus();
     f.querySelector('#pok').onclick = () => {
       const name = f.querySelector('#pn').value.trim(), price = parseFloat(f.querySelector('#pp').value);
-      if (!name) return f.querySelector('#pn').focus();
-      if (!(price >= 0)) return f.querySelector('#pp').focus();
+      if (!name) return fieldErr(f.querySelector('#pn'), 'ใส่ชื่อสินค้า');
+      if (!(price >= 0)) return fieldErr(f.querySelector('#pp'), 'ใส่ราคาเป็นตัวเลข เช่น 20');
       Object.assign(p, { name, price: r2(price), emoji: f.querySelector('#pe').value.trim() || '🛍️', cat: f.querySelector('#pc').value.trim() || 'อื่นๆ',
         barcode: f.querySelector('#pb').value.trim(), stock: parseFloat(f.querySelector('#ps').value) || 0, low: parseFloat(f.querySelector('#pl').value) || 0 });
       if (isNew) S.products.push(p);
@@ -641,7 +762,7 @@ function receiveStock(p) {
     <label>จำนวนที่รับเข้า<input class="big-input" id="rq" inputmode="decimal" placeholder="0"></label>
     <div class="foot"><button type="button" class="btn" id="rok">เพิ่มสต็อก</button></div>`, f => {
     const i = f.querySelector('#rq'); i.focus();
-    const ok = () => { const n = parseFloat(i.value); if (!n) return; p.stock = r2(p.stock + n); save(); closeDlg(); renderProducts(); toast(`${p.name} มี ${p.stock} แล้ว`); };
+    const ok = () => { const n = parseFloat(i.value); if (!n) return fieldErr(i, 'ใส่จำนวนที่รับเข้า เช่น 12'); p.stock = r2(p.stock + n); save(); closeDlg(); renderProducts(); toast(`${p.name} มี ${p.stock} แล้ว`); };
     f.querySelector('#rok').onclick = ok; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
   });
 }
@@ -679,7 +800,8 @@ $('#importCsv').onchange = async e => {
     const data = { name, price: r2(parseFloat(price)), cat: (c || 'อื่นๆ').trim(), stock: parseFloat(stock) || 0, barcode: (barcode || '').trim(), emoji: (emoji || '🛍️').trim() };
     if (ex) { Object.assign(ex, data); upd++; } else { S.products.push({ id: uid(), low: 5, fav: false, ...data }); add++; }
   });
-  save(); renderProducts(); toast(`นำเข้าแล้ว: เพิ่ม ${add} แก้ ${upd}`); e.target.value = '';
+  save(); renderProducts(); e.target.value = '';
+  toast(add + upd ? `นำเข้าแล้ว: เพิ่ม ${add} แก้ ${upd}` : 'ไม่พบสินค้าในไฟล์ ต้องมีคอลัมน์ ชื่อ, ราคา เรียงตามนี้ (ส่งออก CSV ดูเป็นตัวอย่างได้)');
 };
 
 /* ---------- รายงาน ---------- */
@@ -687,6 +809,7 @@ $('#repDate').value = dayKey(Date.now());
 $('#repDate').onchange = renderReport;
 function renderReport() {
   const day = $('#repDate').value || dayKey(Date.now());
+  $('#repDateTh').textContent = thaiDate(day);
   const bills = S.bills.filter(b => dayKey(b.time) === day);
   const ok = bills.filter(b => !b.void);
   const sum = ok.reduce((s, b) => s + b.total, 0);
@@ -725,17 +848,20 @@ function showBill(b) {
     <div class="foot"><button type="button" class="btn ghost" id="rp">🧾 พิมพ์ซ้ำ</button>${b.void ? '' : '<button type="button" class="btn danger" id="vd">ยกเลิกบิล</button>'}</div>`, f => {
     f.querySelector('#rp').onclick = () => printReceipt(b);
     const vd = f.querySelector('#vd');
-    if (vd) vd.onclick = () => openDlg(`${head('ยกเลิกบิล ' + b.no)}<p class="hint">สินค้าจะคืนเข้าสต็อก บิลจะยังอยู่ในรายงานแต่ขีดฆ่าไว้ (ลบทิ้งไม่ได้)</p>
-        <label>เหตุผล (จำเป็น)<input id="vr" placeholder="เช่น คิดเงินผิด, ลูกค้าคืนของ"></label>
-        <div class="foot"><button type="button" class="btn danger" id="vok">ยืนยันยกเลิก</button></div>`, g => {
-      g.querySelector('#vr').focus();
-      g.querySelector('#vok').onclick = () => {
-        const reason = g.querySelector('#vr').value.trim(); if (!reason) return g.querySelector('#vr').focus();
-        b.void = { time: Date.now(), reason };
-        b.items.forEach(i => { const p = S.products.find(x => x.id === i.pid); if (p) p.stock = r2(p.stock + i.qty); });
-        save(); closeDlg(); view === 'report' ? renderReport() : renderDash(); updateDebtPill(); toast('ยกเลิกบิลแล้ว');
-      };
-    });
+    if (vd) vd.onclick = () => ownerGate(() => voidBill(b));
+  });
+}
+function voidBill(b) {
+  openDlg(`${head('ยกเลิกบิล ' + b.no)}<p class="hint">ยอด ${baht(b.total)} · สินค้าจะคืนเข้าสต็อก บิลจะยังอยู่ในรายงานแต่ขีดฆ่าไว้ (ลบทิ้งไม่ได้)</p>
+    <label>เหตุผล (จำเป็น)<input id="vr" placeholder="เช่น คิดเงินผิด, ลูกค้าคืนของ"></label>
+    <div class="foot"><button type="button" class="btn danger" id="vok" data-primary>ยืนยันยกเลิก</button></div>`, g => {
+    const vr = g.querySelector('#vr'); vr.focus();
+    g.querySelector('#vok').onclick = () => {
+      const reason = vr.value.trim(); if (!reason) return fieldErr(vr, 'ใส่เหตุผลก่อน เช่น คิดเงินผิด');
+      b.void = { time: Date.now(), reason };
+      b.items.forEach(i => { const p = S.products.find(x => x.id === i.pid); if (p) p.stock = r2(p.stock + i.qty); });
+      save(); closeDlg(); if (view === 'report') renderReport(); updateDebtPill(); toast('ยกเลิกบิลแล้ว');
+    };
   });
 }
 $('#exportBills').onclick = () => download(`shopfin-บิล-${$('#repDate').value}.csv`, toCsv([['เลขบิล', 'เวลา', 'สินค้า', 'ส่วนลด', 'ยอดสุทธิ', 'จ่ายด้วย', 'ลูกค้า', 'สถานะ'],
@@ -759,11 +885,7 @@ function renderDup({ src, status, cls, read, groups, warns = [] }) {
   const out = $('#dupOut'); out.hidden = false; out.dataset.src = src;
   const extra = groups.reduce((s, g) => s + g.extra, 0);
   out.innerHTML = `<div class="dup-status ${cls}" role="status">${esc(status)}</div>
-    <div class="dup-tiles">
-      <div class="tile"><div class="k">บิลที่ตรวจ</div><div class="v">${read}</div></div>
-      <div class="tile"><div class="k">ชุดที่น่าสงสัย</div><div class="v" style="color:${groups.length ? 'var(--bad)' : 'inherit'}">${groups.length}</div></div>
-      <div class="tile"><div class="k">ยอดที่อาจนับเกิน</div><div class="v" style="color:${extra ? 'var(--bad)' : 'inherit'}">${baht(extra)}</div></div>
-    </div>
+    <p class="dup-stats">ตรวจ <b>${read}</b> บิล · น่าสงสัย <b class="${groups.length ? 'bad' : ''}">${groups.length}</b> ชุด · อาจนับเกิน <b class="${extra ? 'bad' : ''}">${baht(extra)}</b></p>
     ${warns.length ? `<div class="dup-warn">${warns.map(w => `<p>${esc(w)}</p>`).join('')}</div>` : ''}
     ${groups.map(g => `<article class="dup-group"><header><h4>${esc(g.title)}</h4><span class="badge">${g.rows.length} บิล</span><span class="why">${esc(g.why)}</span><span class="extra">เกิน ${baht(g.extra)}</span></header>
       <div class="tbl"><table><thead><tr>${g.head.map((h, i) => `<th class="${i === g.head.length - 1 ? 'r' : ''}">${esc(h)}</th>`).join('')}${g.rows[0].id ? '<th></th>' : ''}</tr></thead>
@@ -872,7 +994,7 @@ async function checkPdf(file) {
 $('#dupPdf').addEventListener('change', e => { checkPdf(e.target.files[0]); e.target.value = ''; });
 // ลากไฟล์ PDF มาวางบนกล่องตรวจบิลเบิ้ลได้
 const dupCard = $('#dupCard');
-['dragenter', 'dragover'].forEach(t => dupCard.addEventListener(t, e => { e.preventDefault(); dupCard.classList.add('over'); }));
+['dragenter', 'dragover'].forEach(t => dupCard.addEventListener(t, e => { e.preventDefault(); dupCard.open = true; dupCard.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(t => dupCard.addEventListener(t, e => { e.preventDefault(); dupCard.classList.remove('over'); }));
 dupCard.addEventListener('drop', e => checkPdf(e.dataTransfer.files[0]));
 
@@ -880,7 +1002,8 @@ dupCard.addEventListener('drop', e => checkPdf(e.dataTransfer.files[0]));
 const openShift = () => S.shifts.find(s => !s.closedAt);
 function shiftCash(sh) {
   return S.bills.filter(b => !b.void && b.time >= sh.openedAt && b.pay.method === 'cash').reduce((s, b) => s + b.total, 0)
-    + S.bills.filter(b => b.pay.paidAt >= sh.openedAt && b.pay.paidWith === 'cash').reduce((s, b) => s + b.total, 0);
+    + S.bills.filter(b => b.pay.paidAt >= sh.openedAt && b.pay.paidWith === 'cash' && !b.pay.viaPay).reduce((s, b) => s + b.total, 0) // แบบเก่า
+    + S.debtPays.filter(p => p.time >= sh.openedAt && p.with === 'cash').reduce((s, p) => s + p.amount, 0);
 }
 function renderShift() {
   const sh = openShift(), box = $('#shiftBox'), btn = $('#shiftBtn');
@@ -900,7 +1023,7 @@ $('#shiftBtn').onclick = () => {
   const sh = openShift();
   if (!sh) return openDlg(`${head('เปิดกะ')}<label>เงินทอนตั้งต้นในลิ้นชัก<input class="big-input" id="sc" inputmode="decimal" value="500"></label>
     <div class="foot"><button type="button" class="btn" id="sok">เปิดกะ</button></div>`, f => {
-    f.querySelector('#sc').select();
+    f.querySelector('#sc').select(); f.querySelector('#sok').dataset.primary = '';
     f.querySelector('#sok').onclick = () => { S.shifts.push({ id: uid(), openedAt: Date.now(), startCash: parseFloat(f.querySelector('#sc').value) || 0 }); save(); closeDlg(); renderReport(); toast('เปิดกะแล้ว ขายได้เลย'); };
   });
   const exp = r2(sh.startCash + shiftCash(sh));
@@ -909,9 +1032,10 @@ $('#shiftBtn').onclick = () => {
     <div class="change" id="cd"><span>ส่วนต่าง</span><span class="v">—</span></div>
     <div class="foot"><button type="button" class="btn" id="cok">ปิดกะ</button></div>`, f => {
     const i = f.querySelector('#cc'), d = f.querySelector('#cd'); i.focus();
+    f.querySelector('#cok').dataset.primary = '';
     i.oninput = () => { const df = r2((parseFloat(i.value) || 0) - exp); d.classList.toggle('short', df !== 0); d.firstElementChild.textContent = df === 0 ? 'เงินตรง ✔' : df > 0 ? 'เงินเกิน' : 'เงินขาด'; d.lastElementChild.textContent = baht(Math.abs(df)); };
     f.querySelector('#cok').onclick = () => {
-      const counted = parseFloat(i.value); if (isNaN(counted)) return i.focus();
+      const counted = parseFloat(i.value); if (isNaN(counted)) return fieldErr(i, 'ใส่จำนวนเงินที่นับได้ (ไม่มีเลยใส่ 0)');
       Object.assign(sh, { closedAt: Date.now(), expected: exp, counted, diff: r2(counted - exp) }); save(); closeDlg(); renderReport(); toast('ปิดกะแล้ว');
     };
   });
@@ -919,34 +1043,85 @@ $('#shiftBtn').onclick = () => {
 
 /* ---------- ค้างจ่าย ---------- */
 const debts = () => S.bills.filter(b => b.pay.method === 'debt' && !b.void && !b.pay.paidAt);
+const owe = b => r2(b.total - (b.pay.part || 0)); // ยอดที่ยังค้างของบิลนี้ (หักที่จ่ายมาบางส่วนแล้ว)
 function updateDebtPill() { const n = new Set(debts().map(b => b.pay.customer)).size; const p = $('#debtCount'); p.hidden = !n; p.textContent = n; }
 function renderDebt() {
   const by = {};
   debts().forEach(b => (by[b.pay.customer] ??= []).push(b));
-  const names = Object.keys(by).sort((a, b) => by[b].reduce((s, x) => s + x.total, 0) - by[a].reduce((s, x) => s + x.total, 0));
+  const sumOf = n => by[n].reduce((s, x) => s + owe(x), 0);
+  const names = Object.keys(by).sort((a, b) => sumOf(b) - sumOf(a));
   $('#debtList').innerHTML = names.length ? names.map(n => {
-    const t = by[n].reduce((s, b) => s + b.total, 0);
-    return `<div class="card debt-card"><div><div class="who">${esc(n)}</div><div class="hint">${by[n].length} บิล · เก่าสุด ${new Date(by[n][0].time).toLocaleDateString('th-TH')}</div></div>
-      <div class="amt">${baht(t)}</div>
-      <div class="actions"><button class="btn sm good" data-pay="${esc(n)}" data-with="cash">รับเงินสดแล้ว</button><button class="btn sm ghost" data-pay="${esc(n)}" data-with="qr">รับโอนแล้ว</button></div></div>`;
+    const part = by[n].reduce((s, x) => s + (x.pay.part || 0), 0);
+    return `<div class="card debt-card"><div><div class="who">${esc(n)}</div><div class="hint">${by[n].length} บิล · เก่าสุด ${new Date(by[n][0].time).toLocaleDateString('th-TH')}${part ? ` · จ่ายมาแล้วบางส่วน ${baht(part)}` : ''}</div></div>
+      <div class="amt">${baht(sumOf(n))}</div>
+      <div class="actions"><button class="btn sm good" data-pay="${esc(n)}">รับชำระ…</button></div></div>`;
   }).join('') : '<div class="empty"><div class="mel-sit" style="margin:0 auto 8px"></div>ไม่มีใครค้างจ่าย 🎉</div>';
 }
-$('#debtList').addEventListener('click', e => {
-  const b = e.target.closest('[data-pay]'); if (!b) return;
-  const list = debts().filter(x => x.pay.customer === b.dataset.pay), now = Date.now();
-  list.forEach(x => { x.pay.paidAt = now; x.pay.paidWith = b.dataset.with; });
-  save(); renderDebt(); updateDebtPill();
-  toast(`${b.dataset.pay} จ่ายครบแล้ว`, () => { list.forEach(x => { delete x.pay.paidAt; delete x.pay.paidWith; }); save(); renderDebt(); updateDebtPill(); });
-});
+$('#debtList').addEventListener('click', e => { const b = e.target.closest('[data-pay]'); if (b) payDebt(b.dataset.pay); });
+// รับชำระหนี้: เห็นยอดก่อน จ่ายบางส่วนได้ (หักบิลเก่าสุดก่อน)
+function payDebt(name) {
+  const list = debts().filter(x => x.pay.customer === name).sort((a, b) => a.time - b.time);
+  const due = r2(list.reduce((s, x) => s + owe(x), 0));
+  let w = 'cash';
+  openDlg(`${head('รับชำระ: ' + esc(name))}
+    <div class="due"><div class="k">ค้างทั้งหมด ${list.length} บิล</div><div class="v">${baht(due)}</div></div>
+    <div class="methods m2" role="group" aria-label="รับเป็น"><button type="button" data-w="cash" class="on" aria-pressed="true"><span aria-hidden="true">💵</span>เงินสด</button><button type="button" data-w="qr" aria-pressed="false"><span aria-hidden="true">📱</span>โอน/พร้อมเพย์</button></div>
+    <label>รับมา (บาท) จ่ายบางส่วนก็ได้<input class="big-input" id="dAmt" inputmode="decimal" placeholder="${due}"></label>
+    <div class="actions"><button type="button" class="btn ghost sm" id="dAll">จ่ายครบ ${baht(due)}</button></div>
+    <p class="hint" id="dLeft" aria-live="polite"></p>
+    <div class="foot"><button type="button" class="btn good" id="dOk" data-primary disabled>✔ บันทึกรับชำระ</button></div>`, f => {
+    const inp = f.querySelector('#dAmt'), left = f.querySelector('#dLeft'), ok = f.querySelector('#dOk');
+    const amt = () => r2(parseFloat(inp.value.replace(/,/g, '')) || 0);
+    const upd = () => {
+      const a = amt(); ok.disabled = !(a > 0);
+      left.textContent = !(a > 0) ? '' : a >= due ? (a > due ? `ครบแล้ว ทอน ${baht(a - due)}` : 'ครบแล้ว ปิดหนี้ทั้งหมด') : `ยังค้างอีก ${baht(due - a)}`;
+    };
+    f.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { w = b.dataset.w; f.querySelectorAll('[data-w]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); });
+    f.querySelector('#dAll').onclick = () => { inp.value = due; upd(); ok.focus(); };
+    inp.oninput = upd; if (!isTouch) inp.focus();
+    ok.onclick = () => {
+      const paid = Math.min(amt(), due); if (!(paid > 0)) return fieldErr(inp, 'ใส่จำนวนเงินที่รับมา');
+      const now = Date.now(), snap = list.map(x => [x, { ...x.pay }]), pid = uid();
+      let rest = paid;
+      for (const x of list) {
+        if (rest <= 0) break;
+        const o = owe(x);
+        if (rest >= o) { x.pay.paidAt = now; x.pay.paidWith = w; x.pay.viaPay = true; delete x.pay.part; rest = r2(rest - o); }
+        else { x.pay.part = r2((x.pay.part || 0) + rest); rest = 0; }
+      }
+      S.debtPays.push({ id: pid, time: now, customer: name, amount: paid, with: w });
+      save(); closeDlg(); renderDebt(); updateDebtPill();
+      toast(paid >= due ? `${name} จ่ายครบแล้ว` : `รับ ${baht(paid)} จาก ${name} ยังค้าง ${baht(due - paid)}`, () => {
+        snap.forEach(([x, pay]) => { x.pay = pay; }); S.debtPays = S.debtPays.filter(p => p.id !== pid); save(); renderDebt(); updateDebtPill();
+      });
+    };
+  });
+}
 
 /* ---------- ตั้งค่า ---------- */
+let setDirty = false;
+function markDirty(d) { setDirty = d; $('#setState').textContent = d ? 'ยังไม่ได้บันทึก' : ''; }
 function renderSettings() {
   const f = $('#setForm');
   ['shop', 'promptpay', 'footer', 'rcHead'].forEach(k => f[k].value = S.settings[k] || '');
   f.rcQr.checked = !!S.settings.rcQr;
   f.quick.value = S.settings.quick.join(', ');
+  f.maxPrice.value = S.settings.maxPrice ?? 300;
   f.wake.checked = !!S.settings.wake; f.sound.checked = !!S.settings.sound;
+  f.pin.value = ''; f.noPin.checked = false;
+  $('#pinLabel').textContent = S.settings.pinHash ? 'PIN เจ้าของร้าน: ตั้งไว้แล้ว (ใส่ใหม่เพื่อเปลี่ยน)' : 'PIN เจ้าของร้าน (ตัวเลข 4–8 หลัก) ยังไม่ได้ตั้ง';
+  $('#noPinRow').hidden = !S.settings.pinHash;
+  markDirty(false);
   previewReceipt();
+}
+// ออกจากหน้าตั้งค่าตอนยังไม่บันทึก: ถามก่อน
+function confirmLeave(v) {
+  openDlg(`${head('ยังไม่ได้บันทึกการตั้งค่า')}<p class="hint">มีช่องที่แก้ไว้แต่ยังไม่ได้กดบันทึก</p>
+    <div class="foot"><button type="button" class="btn ghost" id="lvDrop">ไม่บันทึก</button><button type="button" class="btn" id="lvSave">บันทึกแล้วไปต่อ</button></div>`, f => {
+    f.querySelector('#lvDrop').onclick = () => { markDirty(false); closeDlg(); go(v); };
+    f.querySelector('#lvSave').onclick = () => { closeDlg(); $('#setForm').requestSubmit(); if (!setDirty) go(v); };
+    f.querySelector('#lvSave').focus();
+  });
 }
 // ตัวอย่างใบเสร็จในหน้าตั้งค่า: ใช้บิลล่าสุด ถ้ายังไม่มีใช้บิลสมมติ
 function previewReceipt() {
@@ -957,19 +1132,24 @@ function previewReceipt() {
     pay: { method: 'cash', received: 100, change: 6, customer: '' } };
   $('#rcPreview').innerHTML = receiptHtml(sample, st);
 }
-$('#setForm').addEventListener('input', previewReceipt);
+$('#setForm').addEventListener('input', () => { previewReceipt(); markDirty(true); });
 $('#setForm').onsubmit = e => {
   e.preventDefault(); const f = e.target;
-  Object.assign(S.settings, { shop: f.shop.value.trim() || 'Shopfin', promptpay: f.promptpay.value.replace(/\D/g, ''), footer: f.footer.value, rcHead: f.rcHead.value, rcQr: f.rcQr.checked, wake: f.wake.checked, sound: f.sound.checked });
+  const pin = f.pin.value.trim();
+  if (pin && !/^\d{4,8}$/.test(pin)) return fieldErr(f.pin, 'PIN ต้องเป็นตัวเลข 4–8 หลัก');
+  Object.assign(S.settings, { shop: f.shop.value.trim() || 'Shopfin', promptpay: f.promptpay.value.replace(/\D/g, ''), footer: f.footer.value, rcHead: f.rcHead.value, rcQr: f.rcQr.checked, wake: f.wake.checked, sound: f.sound.checked,
+    maxPrice: Math.max(0, parseFloat(f.maxPrice.value) || 0) });
   const q = [...new Set(f.quick.value.split(/[,\s]+/).map(parseFloat).filter(n => n > 0).map(r2))];
   S.settings.quick = q.length ? q : DEFAULT_QUICK;
-  save(); applySettings(); toast('บันทึกแล้ว');
+  const pinMsg = f.noPin.checked ? 'เลิกใช้ PIN แล้ว' : pin ? 'ตั้ง PIN แล้ว กลับไปหน้าขายเมื่อไรจะล็อกเอง' : '';
+  if (f.noPin.checked) S.settings.pinHash = ''; else if (pin) { S.settings.pinHash = hashPin(pin); ownerOn = true; }
+  save(); applySettings(); renderSettings(); paintLocks(); toast('บันทึกแล้ว' + (pinMsg ? ' · ' + pinMsg : ''));
 };
 $('#backupBtn').onclick = () => download(`shopfin-backup-${dayKey(Date.now())}.json`, JSON.stringify(S), 'application/json');
 $('#restoreFile').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
   try { const d = JSON.parse((await file.text()).replace(/^﻿/, '')); if (!Array.isArray(d.products)) throw 0; S = d; fixData(); save(); applySettings(); go('sell'); toast('กู้คืนข้อมูลแล้ว'); }
-  catch { toast('ไฟล์ไม่ถูกต้อง'); }
+  catch { toast('ไฟล์นี้ไม่ใช่ไฟล์สำรองของ Shopfin ใช้ไฟล์ shopfin-backup-….json ที่ได้จากปุ่ม 💾 สำรองข้อมูล'); }
   e.target.value = '';
 };
 $('#resetBtn').onclick = () => {
@@ -990,12 +1170,41 @@ async function applySettings() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') applySettings(); });
 
 /* ---------- คีย์ลัด ---------- */
+const KEYS = [
+  ['F2', 'ไปหน้าขาย และพร้อมสแกน/พิมพ์'],
+  ['F4 หรือ Ctrl+Enter', 'รับเงิน'],
+  ['Enter', 'ใส่ตะกร้า / ยืนยัน'],
+  ['Esc', 'ล้างช่องที่พิมพ์ / ปิดหน้าต่าง'],
+  ['3x25', '3 ชิ้น ชิ้นละ 25 บาท'],
+  ['3x แล้วแตะปุ่มราคา', '3 ชิ้น ราคาตามปุ่ม'],
+  ['Alt+1 … Alt+0', 'ปุ่มราคาด่วนที่ 1–10'],
+  ['+ / −', 'เพิ่ม/ลดจำนวนรายการล่าสุด (ตอนช่องว่าง)'],
+  ['Delete', 'ลบรายการล่าสุด (ย้อนกลับได้)'],
+  ['พิมพ์ตรงไหนก็ได้', 'ตัวเลขวิ่งเข้าช่องหลักเอง'],
+  ['?', 'เปิดหน้านี้'],
+];
+function showKeys() {
+  openDlg(`${head('คีย์ลัด')}<table class="keys-t"><tbody>${KEYS.map(([k, d]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(d)}</td></tr>`).join('')}</tbody></table>`);
+}
+$('#keysBtn').onclick = showKeys;
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#cart').classList.contains('open') && !dlg.open) { setCartOpen(false); return; }
   if (dlg.open) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (e.key === 'F2') { e.preventDefault(); go('sell'); entry.focus(); return; }
   if ((e.key === 'F4' || (e.key === 'Enter' && e.ctrlKey)) && view === 'sell') { e.preventDefault(); openPay(); return; }
   if (e.key === 'Escape' && view === 'sell' && document.activeElement === entry) { entry.value = ''; updateEntryLabel(); return; }
+  if (view === 'sell' && e.altKey && /^[0-9]$/.test(e.key)) {
+    const p = S.settings.quick[e.key === '0' ? 9 : +e.key - 1];
+    if (p) { e.preventDefault(); quickAdd(p); } return;
+  }
+  // ช่องหลักว่างอยู่: + / − / Delete ทำกับรายการล่าสุดในตะกร้า
+  if (view === 'sell' && !entry.value.trim() && (document.activeElement === entry || !typing) && S.cart.items.length && ['+', '-', 'Delete'].includes(e.key)) {
+    e.preventDefault();
+    const n = Math.max(0, S.cart.items.findIndex(i => i.pid === lastPid)), i = lastPid && S.cart.items.some(x => x.pid === lastPid) ? n : S.cart.items.length - 1;
+    return lineAct(i, e.key === 'Delete' ? 'x' : e.key);
+  }
+  if (e.key === '?' && (!typing || (document.activeElement === entry && !entry.value))) { e.preventDefault(); return showKeys(); }
   // หน้าขาย: พิมพ์ตัวเลข/สแกน ตอนที่ไม่ได้อยู่ในช่องไหน ให้วิ่งเข้าช่องหลักเอง (ตัวแรกไม่หาย)
   if (view === 'sell' && !typing && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault(); entry.focus(); entry.value += e.key; updateEntryLabel();
@@ -1007,4 +1216,5 @@ const tickClock = () => { $('#clock').textContent = new Date().toLocaleString('t
 setInterval(tickClock, 30000); tickClock();
 
 applySettings();
+paintLocks();
 go('sell');

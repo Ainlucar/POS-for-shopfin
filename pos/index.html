@@ -41,6 +41,17 @@
       </form>
       <p class="entry-hint" id="entryHint">พิมพ์ <b>3×25</b> = 3 ชิ้น ชิ้นละ 25 บาท · พิมพ์ชื่อสินค้าเพื่อค้นหา</p>
 
+      <!-- สรุปวันนี้ -->
+      <div class="dash" id="dash">
+        <div class="hello">
+          <div class="mel-wave" aria-hidden="true"></div>
+          <div><div class="hello-t" id="helloT">สวัสดีค่ะ</div><div class="hello-s" id="helloS">&nbsp;</div></div>
+        </div>
+        <div class="stat"><div class="k">ยอดขายวันนี้</div><div class="v" id="dSales">฿0</div></div>
+        <div class="stat"><div class="k">บิลวันนี้</div><div class="v" id="dBills">0</div></div>
+        <div class="stat"><div class="k">ชิ้นที่ขาย</div><div class="v" id="dItems">0</div></div>
+      </div>
+
       <div class="mode" role="tablist">
         <button class="mode-btn on" data-mode="keys" role="tab">🔢 คีย์ราคา</button>
         <button class="mode-btn" data-mode="items" role="tab">🧺 เลือกสินค้า</button>
@@ -51,6 +62,17 @@
         <div class="quick">
           <h3>แตะราคา = ใส่ตะกร้าทันที</h3>
           <div class="quick-grid" id="quick"></div>
+        </div>
+        <div class="dash-bottom">
+          <div class="card">
+            <div class="card-h"><h3>🧾 บิลล่าสุด</h3><button type="button" class="link" data-go="report">ดูทั้งหมด</button></div>
+            <ul class="recent" id="recent"></ul>
+          </div>
+          <div class="card">
+            <div class="card-h"><h3>🍓 ขายดีวันนี้</h3></div>
+            <ol class="top-list" id="dTop"></ol>
+            <button type="button" class="low-link" id="dLow" data-go="products" hidden></button>
+          </div>
         </div>
       </div>
 
@@ -136,15 +158,26 @@
   <!-- ========== ตั้งค่า ========== -->
   <section class="view page" id="view-settings">
     <div class="page-head"><h2>ตั้งค่าร้าน</h2></div>
+    <div class="set-grid">
     <form class="card form" id="setForm">
       <label>ชื่อร้าน<input name="shop" required></label>
       <label>พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก)<input name="promptpay" inputmode="numeric" placeholder="เช่น 0812345678"></label>
       <label>ปุ่มราคาด่วน (คั่นด้วยจุลภาค)<input name="quick" inputmode="decimal" placeholder="20, 25, 29, 39"></label>
-      <label>ท้ายใบเสร็จ<input name="footer" placeholder="ขอบคุณที่อุดหนุนค่ะ"></label>
+      <h3 class="sec">🧾 ใบเสร็จ</h3>
+      <label>หัวใบเสร็จ (ที่อยู่ เบอร์โทร เลขผู้เสียภาษี ฯลฯ บรรทัดละเรื่อง)<textarea name="rcHead" rows="3" placeholder="123 ตลาดนัด ซอย 5&#10;โทร 081-234-5678"></textarea></label>
+      <label>ท้ายใบเสร็จ<textarea name="footer" rows="2" placeholder="ขอบคุณที่อุดหนุนค่ะ"></textarea></label>
+      <label class="check"><input type="checkbox" name="rcQr"> แสดง QR พร้อมเพย์ท้ายใบเสร็จ (ไว้ให้ลูกค้าสแกนจ่ายครั้งหน้า)</label>
+      <h3 class="sec">⚙️ อื่นๆ</h3>
       <label class="check"><input type="checkbox" name="wake"> ไม่ให้จอดับระหว่างเปิดหน้านี้</label>
       <label class="check"><input type="checkbox" name="sound"> เสียงติ๊ดตอนใส่ตะกร้า</label>
       <button class="btn">บันทึก</button>
     </form>
+    <div class="rc-side">
+      <h3>ตัวอย่างใบเสร็จ</h3>
+      <div class="paper" id="rcPreview"></div>
+      <p class="hint">แก้ช่องทางซ้าย ตัวอย่างเปลี่ยนตามทันที กด “บันทึก” เพื่อใช้จริง</p>
+    </div>
+    </div>
     <div class="card form">
       <h3>ข้อมูล</h3>
       <p class="hint">ข้อมูลทั้งหมดเก็บในเบราว์เซอร์ของเครื่องนี้ ไม่ได้ส่งไปไหน ใช้ได้แม้ไม่มีเน็ต ควรกดสำรองเก็บไว้เป็นระยะ</p>

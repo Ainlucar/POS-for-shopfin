@@ -21,7 +21,7 @@ function demoData() {
   let n = 0;
   const P = (name, price, cat, emoji, stock) => ({ id: uid(), name, price, cat, emoji, stock, low: 3, barcode: '2000000000' + String(++n).padStart(3, '0'), fav: false });
   return {
-    settings: { shop: 'Shopfin', promptpay: '0812345678', footer: 'ขอบคุณที่อุดหนุนนะคะ 🎀', wake: false, sound: true, quick: DEFAULT_QUICK },
+    settings: { shop: 'Shopfin', promptpay: '0812345678', footer: 'ขอบคุณที่อุดหนุนนะคะ 🎀', rcHead: '', rcQr: false, wake: false, sound: true, quick: DEFAULT_QUICK },
     products: [
       P('ฟองน้ำล้างจาน (แพ็ค 3)', 20, 'ครัว', '🧽', 30),
       P('ถุงมือยาง', 25, 'ครัว', '🧤', 18),
@@ -98,7 +98,31 @@ const entry = $('#entry');
 // มือถือ/แท็บเล็ต: ไม่โฟกัสเอง จะได้ไม่เด้งคีย์บอร์ดบังจอ  คอม: โฟกัสค้างไว้ให้เครื่องยิงบาร์โค้ดใช้ได้ตลอด
 const focusEntry = () => { if (!isTouch && !dlg.open && view === 'sell') entry.focus(); };
 
-function renderSell() { renderQuick(); renderCats(); renderGrid(); renderCart(); updateEntryLabel(); }
+function renderSell() { renderQuick(); renderCats(); renderGrid(); renderCart(); updateEntryLabel(); renderDash(); }
+
+/* สรุปวันนี้ + บิลล่าสุด + ขายดี บนหน้าขาย */
+function renderDash() {
+  const today = dayKey(Date.now()), bills = S.bills.filter(b => dayKey(b.time) === today), ok = bills.filter(b => !b.void);
+  const sales = ok.reduce((s, b) => s + b.total, 0), items = ok.reduce((s, b) => s + b.items.reduce((a, i) => a + i.qty, 0), 0);
+  const h = new Date().getHours();
+  $('#helloT').textContent = (h < 11 ? 'อรุณสวัสดิ์ค่ะ' : h < 16 ? 'สวัสดีตอนบ่ายค่ะ' : h < 19 ? 'สวัสดีตอนเย็นค่ะ' : 'สวัสดีตอนค่ำค่ะ') + ' 🎀';
+  $('#helloS').textContent = ok.length ? `ขายไปแล้ว ${ok.length} บิล สู้ๆ นะคะ` : 'ยังไม่มีบิลวันนี้ เริ่มขายกันเลย';
+  $('#dSales').textContent = baht(sales);
+  $('#dBills').textContent = ok.length;
+  $('#dItems').textContent = r2(items);
+  $('#recent').innerHTML = bills.slice(-6).reverse().map(b => `<li data-id="${b.id}" class="${b.void ? 'voided' : ''}">
+      <span class="t">${hm(b.time)}</span><span class="n">${b.items.length} รายการ · ${esc(b.items.map(i => i.name).join(', '))}</span>
+      <span class="tag ${b.void ? 'void' : b.pay.method}">${b.void ? 'ยกเลิก' : PAY[b.pay.method]}</span><span class="a">${baht(b.total)}</span></li>`).join('')
+    || '<li class="recent-empty">บิลที่ขายจะขึ้นตรงนี้ แตะเพื่อดูหรือพิมพ์ซ้ำ</li>';
+  const top = {};
+  ok.forEach(b => b.items.forEach(i => { top[i.name] = (top[i.name] || 0) + i.qty; }));
+  const tl = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $('#dTop').innerHTML = tl.length ? tl.map(([n, q]) => `<li>${esc(n)} <span>${r2(q)} ชิ้น</span></li>`).join('') : '<p class="hint">ยังไม่มีการขาย</p>';
+  const low = S.products.filter(p => p.low > 0 && p.stock <= p.low).length;
+  $('#dLow').hidden = !low; $('#dLow').textContent = `⚠️ ของใกล้หมด ${low} รายการ · ดูในหน้าสินค้า`;
+}
+$('#recent').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) showBill(S.bills.find(b => b.id === li.dataset.id)); });
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
 
 /* โหมด คีย์ราคา / เลือกสินค้า */
 let mode = 'keys';
@@ -295,8 +319,9 @@ $('#clearBtn').onclick = () => {
 
 /* ---------- dialog helper ---------- */
 const dlg = $('#dlg');
-function openDlg(html, onReady) {
+function openDlg(html, onReady, wide = false) {
   $('#dlgBody').innerHTML = html;
+  dlg.classList.toggle('wide', wide);
   if (!dlg.open) dlg.showModal();
   onReady?.($('#dlgBody'));
 }
@@ -419,20 +444,31 @@ function checkout(method, received, customer) {
   items.forEach(i => { const p = S.products.find(x => x.id === i.pid); if (p) p.stock = r2(p.stock - i.qty); });
   S.bills.push(bill);
   S.cart = { items: [], disc: null };
-  save(); renderCart(); renderGrid(); renderQuick(); $('#cart').classList.remove('open'); updateDebtPill();
+  save(); renderCart(); renderGrid(); renderQuick(); renderDash(); $('#cart').classList.remove('open'); updateDebtPill();
   beep(1320, 120);
   return bill;
 }
 
 function showDone(bill) {
-  openDlg(`<div class="done"><div class="mel" aria-hidden="true"></div>
+  const cash = bill.pay.method === 'cash';
+  openDlg(`<div class="done-wrap">
+    <div class="done"><div class="mel" aria-hidden="true"></div>
       <div><b>ขายสำเร็จ</b> · บิล ${bill.no}</div>
-      ${bill.pay.method === 'cash' ? `<div class="k">ทอนเงิน</div><div class="v">${baht(bill.pay.change)}</div>` : `<div class="v">${baht(bill.total)}</div><div class="hint">${PAY[bill.pay.method]}${bill.pay.customer ? ' · ' + esc(bill.pay.customer) : ''}</div>`}</div>
-    <div class="foot"><button type="button" class="btn ghost" id="prt">🧾 พิมพ์ใบเสร็จ</button><button type="button" class="btn" id="nxt">บิลถัดไป ➜</button></div>`, f => {
+      ${cash ? `<div class="k">ทอนเงิน</div><div class="v">${baht(bill.pay.change)}</div><div class="meta"><span class="tag">รับมา ${baht(bill.pay.received)}</span><span class="tag">ยอด ${baht(bill.total)}</span></div>`
+        : `<div class="k">${PAY[bill.pay.method]}${bill.pay.customer ? ' · ' + esc(bill.pay.customer) : ''}</div><div class="v">${baht(bill.total)}</div>`}
+      <div class="acts">
+        <button type="button" class="btn" id="nxt">บิลถัดไป ➜</button>
+        <button type="button" class="btn ghost" id="prt">🖨️ พิมพ์ใบเสร็จ</button>
+      </div>
+    </div>
+    <div class="rc-col"><div class="rc-h"><span>ตัวอย่างใบเสร็จ</span><button type="button" class="link" id="rcEdit">✏️ แก้ข้อความ</button></div>
+      <div class="paper">${receiptHtml(bill)}</div></div>
+  </div>`, f => {
     f.querySelector('#prt').onclick = () => printReceipt(bill);
     f.querySelector('#nxt').onclick = closeDlg;
+    f.querySelector('#rcEdit').onclick = () => { closeDlg(); go('settings'); setTimeout(() => $('#setForm').rcHead.focus(), 50); };
     f.querySelector('#nxt').focus();
-  });
+  }, true);
 }
 
 /* ---------- PromptPay QR (มาตรฐาน EMVCo) ---------- */
@@ -460,18 +496,26 @@ function qrSvg(text) {
 }
 
 /* ---------- ใบเสร็จ ---------- */
+const fx = n => r2(n).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function receiptHtml(bill, st = S.settings) {
+  const lines = t => String(t || '').split('\n').filter(x => x.trim()).map(x => `<div class="c sm">${esc(x)}</div>`).join('');
+  const qty = bill.items.reduce((a, i) => a + i.qty, 0);
+  return `<div class="receipt">
+    <div class="c shop">${esc(st.shop)}</div>${lines(st.rcHead)}<hr>
+    <div class="rr sm"><span>บิล ${bill.no}</span><span>${new Date(bill.time).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' })}</span></div><hr>
+    ${bill.items.map(i => `<div>${esc(i.name)}</div><div class="rr sm"><span>&nbsp; ${i.qty} × ${fx(i.price)}</span><span>${fx(i.price * i.qty)}</span></div>`).join('')}<hr>
+    <div class="rr"><span>รวม ${r2(qty)} ชิ้น</span><span>${fx(bill.sub)}</span></div>
+    ${bill.disc ? `<div class="rr"><span>ส่วนลด</span><span>-${fx(bill.disc)}</span></div>` : ''}
+    <div class="rr tt"><span>สุทธิ</span><span>${fx(bill.total)}</span></div>
+    <div class="rr"><span>${PAY[bill.pay.method]}${bill.pay.customer ? ' (' + esc(bill.pay.customer) + ')' : ''}</span><span>${fx(bill.pay.method === 'cash' ? bill.pay.received : bill.total)}</span></div>
+    ${bill.pay.method === 'cash' ? `<div class="rr"><span>เงินทอน</span><span>${fx(bill.pay.change)}</span></div>` : ''}
+    ${bill.void ? '<div class="void">*** ยกเลิกแล้ว ***</div>' : ''}<hr>
+    ${lines(st.footer)}
+    ${st.rcQr && st.promptpay ? `<div class="qr">${qrSvg(promptPayPayload(st.promptpay, 0))}<div class="sm">พร้อมเพย์ ${esc(st.promptpay)}</div></div>` : ''}
+  </div>`;
+}
 function printReceipt(bill) {
-  const s = S.settings;
-  $('#printArea').innerHTML = `<div class="c tt">${esc(s.shop)}</div>
-    <div class="c">บิล ${bill.no}<br>${new Date(bill.time).toLocaleString('th-TH')}</div><hr>
-    ${bill.items.map(i => `<div>${esc(i.name)}</div><div class="rr"><span>${i.qty} × ${r2(i.price)}</span><span>${r2(i.price * i.qty).toFixed(2)}</span></div>`).join('')}<hr>
-    <div class="rr"><span>รวม</span><span>${bill.sub.toFixed(2)}</span></div>
-    ${bill.disc ? `<div class="rr"><span>ส่วนลด</span><span>-${bill.disc.toFixed(2)}</span></div>` : ''}
-    <div class="rr tt"><span>สุทธิ</span><span>${bill.total.toFixed(2)}</span></div>
-    <div class="rr"><span>${PAY[bill.pay.method]}</span><span>${(bill.pay.method === 'cash' ? bill.pay.received : bill.total).toFixed(2)}</span></div>
-    ${bill.pay.method === 'cash' ? `<div class="rr"><span>ทอน</span><span>${bill.pay.change.toFixed(2)}</span></div>` : ''}
-    ${bill.void ? `<hr><div class="c tt">*** ยกเลิกแล้ว ***</div>` : ''}<hr>
-    <div class="c">${esc(s.footer)}</div>`;
+  $('#printArea').innerHTML = receiptHtml(bill);
   window.print();
 }
 
@@ -634,12 +678,12 @@ function renderReport() {
   renderShift();
 }
 $('#billRows').addEventListener('click', e => {
-  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
-  const b = S.bills.find(x => x.id === tr.dataset.id);
+  const tr = e.target.closest('tr[data-id]'); if (tr) showBill(S.bills.find(x => x.id === tr.dataset.id));
+});
+function showBill(b) {
   openDlg(`${head('บิล ' + b.no)}
     <p class="hint">${new Date(b.time).toLocaleString('th-TH')} · ${PAY[b.pay.method]}${b.pay.customer ? ' · ' + esc(b.pay.customer) : ''}</p>
-    <div class="tbl"><table><tbody>${b.items.map(i => `<tr><td>${esc(i.name)}</td><td class="r">${i.qty} × ${baht(i.price)}</td><td class="r">${baht(i.qty * i.price)}</td></tr>`).join('')}
-    ${b.disc ? `<tr><td>ส่วนลด</td><td></td><td class="r">−${baht(b.disc)}</td></tr>` : ''}<tr><td><b>สุทธิ</b></td><td></td><td class="r"><b>${baht(b.total)}</b></td></tr></tbody></table></div>
+    <div class="rc-col"><div class="paper">${receiptHtml(b)}</div></div>
     ${b.void ? `<p class="low">ยกเลิกเมื่อ ${new Date(b.void.time).toLocaleString('th-TH')} — เหตุผล: ${esc(b.void.reason)}</p>` : ''}
     <div class="foot"><button type="button" class="btn ghost" id="rp">🧾 พิมพ์ซ้ำ</button>${b.void ? '' : '<button type="button" class="btn danger" id="vd">ยกเลิกบิล</button>'}</div>`, f => {
     f.querySelector('#rp').onclick = () => printReceipt(b);
@@ -652,11 +696,11 @@ $('#billRows').addEventListener('click', e => {
         const reason = g.querySelector('#vr').value.trim(); if (!reason) return g.querySelector('#vr').focus();
         b.void = { time: Date.now(), reason };
         b.items.forEach(i => { const p = S.products.find(x => x.id === i.pid); if (p) p.stock = r2(p.stock + i.qty); });
-        save(); closeDlg(); renderReport(); updateDebtPill(); toast('ยกเลิกบิลแล้ว');
+        save(); closeDlg(); view === 'report' ? renderReport() : renderDash(); updateDebtPill(); toast('ยกเลิกบิลแล้ว');
       };
     });
   });
-});
+}
 $('#exportBills').onclick = () => download(`shopfin-บิล-${$('#repDate').value}.csv`, toCsv([['เลขบิล', 'เวลา', 'สินค้า', 'ส่วนลด', 'ยอดสุทธิ', 'จ่ายด้วย', 'ลูกค้า', 'สถานะ'],
   ...S.bills.filter(b => dayKey(b.time) === $('#repDate').value).map(b => [b.no, new Date(b.time).toLocaleString('th-TH'), b.items.map(i => `${i.name} x${i.qty}`).join('; '), b.disc, b.total, PAY[b.pay.method], b.pay.customer, b.void ? 'ยกเลิก: ' + b.void.reason : 'ปกติ'])]));
 
@@ -726,13 +770,25 @@ $('#debtList').addEventListener('click', e => {
 /* ---------- ตั้งค่า ---------- */
 function renderSettings() {
   const f = $('#setForm');
-  ['shop', 'promptpay', 'footer'].forEach(k => f[k].value = S.settings[k] || '');
+  ['shop', 'promptpay', 'footer', 'rcHead'].forEach(k => f[k].value = S.settings[k] || '');
+  f.rcQr.checked = !!S.settings.rcQr;
   f.quick.value = S.settings.quick.join(', ');
   f.wake.checked = !!S.settings.wake; f.sound.checked = !!S.settings.sound;
+  previewReceipt();
 }
+// ตัวอย่างใบเสร็จในหน้าตั้งค่า: ใช้บิลล่าสุด ถ้ายังไม่มีใช้บิลสมมติ
+function previewReceipt() {
+  const f = $('#setForm');
+  const st = { ...S.settings, shop: f.shop.value || 'Shopfin', rcHead: f.rcHead.value, footer: f.footer.value, rcQr: f.rcQr.checked, promptpay: f.promptpay.value.replace(/\D/g, '') };
+  const sample = S.bills.at(-1) || { no: '000000-0001', time: Date.now(), sub: 94, disc: 0, total: 94, void: null,
+    items: [{ name: 'ฟองน้ำล้างจาน (แพ็ค 3)', price: 20, qty: 2 }, { name: 'ไม้แขวนเสื้อ (แพ็ค 6)', price: 29, qty: 1 }, { name: 'สินค้า ฿25', price: 25, qty: 1 }],
+    pay: { method: 'cash', received: 100, change: 6, customer: '' } };
+  $('#rcPreview').innerHTML = receiptHtml(sample, st);
+}
+$('#setForm').addEventListener('input', previewReceipt);
 $('#setForm').onsubmit = e => {
   e.preventDefault(); const f = e.target;
-  Object.assign(S.settings, { shop: f.shop.value.trim() || 'Shopfin', promptpay: f.promptpay.value.replace(/\D/g, ''), footer: f.footer.value, wake: f.wake.checked, sound: f.sound.checked });
+  Object.assign(S.settings, { shop: f.shop.value.trim() || 'Shopfin', promptpay: f.promptpay.value.replace(/\D/g, ''), footer: f.footer.value, rcHead: f.rcHead.value, rcQr: f.rcQr.checked, wake: f.wake.checked, sound: f.sound.checked });
   const q = [...new Set(f.quick.value.split(/[,\s]+/).map(parseFloat).filter(n => n > 0).map(r2))];
   S.settings.quick = q.length ? q : DEFAULT_QUICK;
   save(); applySettings(); toast('บันทึกแล้ว');

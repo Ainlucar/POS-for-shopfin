@@ -2,75 +2,200 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>เช็คบิลเบิ้ล</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Shopfin POS</title>
+<link rel="icon" href="melody-head.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="top">
-  <div class="wrap">
-    <div class="logo" role="img" aria-label="ภาพตกแต่ง"></div>
-    <div class="brand">เช็คบิลเบิ้ล<small>ตรวจบิลซ้ำจากรายงานยอดขายรายวัน</small></div>
+
+<header class="top">
+  <div class="bar">
+    <div class="logo" aria-hidden="true"></div>
+    <div class="brand"><span id="shopName">Shopfin</span><small id="clock">&nbsp;</small></div>
+    <nav class="tabs" aria-label="เมนู">
+      <button class="tab on" data-view="sell"><span aria-hidden="true">🛒</span> ขาย</button>
+      <button class="tab" data-view="products"><span aria-hidden="true">📦</span> สินค้า</button>
+      <button class="tab" data-view="report"><span aria-hidden="true">📊</span> รายงาน</button>
+      <button class="tab" data-view="debt"><span aria-hidden="true">📒</span> ค้างจ่าย <b class="pill" id="debtCount" hidden></b></button>
+      <button class="tab" data-view="settings"><span aria-hidden="true">⚙️</span> ตั้งค่า</button>
+    </nav>
   </div>
-</div>
-<div class="zig" aria-hidden="true"></div>
+</header>
 
-<div class="wrap">
-  <section class="hero">
-    <div class="hero-copy">
-      <h1>เช็ค<span>บิลเบิ้ล</span><br>จากไฟล์ PDF</h1>
-      <p class="lead">ระบบจะหาบิลที่วันเวลา (ถึงวินาที) และยอดบิลตรงกัน ไฟล์ถูกอ่านในเครื่องของคุณ ไม่ถูกอัปโหลดไปไหน</p>
+<main>
+  <!-- ========== ขาย ========== -->
+  <section class="view sell on" id="view-sell">
+    <div class="left">
+      <!-- ช่องเดียว: สแกนบาร์โค้ด หรือพิมพ์ราคา -->
+      <form class="entry" id="entryForm" autocomplete="off">
+        <label class="entry-box">
+          <span class="entry-label" id="entryLabel">สแกนบาร์โค้ด หรือพิมพ์ราคา</span>
+          <input id="entry" inputmode="decimal" enterkeyhint="done" aria-describedby="entryHint">
+        </label>
+        <button class="add-btn" id="addBtn">ใส่ตะกร้า<small>Enter</small></button>
+      </form>
+      <p class="entry-hint" id="entryHint">พิมพ์ <b>3×25</b> = 3 ชิ้น ชิ้นละ 25 บาท · พิมพ์ชื่อสินค้าเพื่อค้นหา</p>
 
-      <label class="drop" id="drop" for="file">
-        <span class="title">เลือกไฟล์ PDF รายงานยอดขายรายวัน</span>
-        <span class="hint">หรือลากไฟล์มาวางตรงนี้</span>
-        <span class="btn">เลือกไฟล์</span>
-        <span class="file-name" id="fname"></span>
-        <input type="file" id="file" accept="application/pdf,.pdf">
-      </label>
+      <!-- สรุปวันนี้ -->
+      <div class="dash" id="dash">
+        <button type="button" class="hello" id="hello" title="แตะเพื่อเปลี่ยนข้อความ">
+          <div class="mel-wave" aria-hidden="true"></div>
+          <div><div class="hello-t" id="helloT">สวัสดีค่ะ</div><div class="hello-s" id="helloS">&nbsp;</div></div>
+        </button>
+      </div>
 
-      <ol class="steps">
-        <li><b>1</b><span>เลือกไฟล์ PDF จากระบบร้าน</span></li>
-        <li><b>2</b><span>ระบบอ่านทุกหน้ารวมกัน</span></li>
-        <li><b>3</b><span>ดูรายการบิลเบิ้ลด้านล่าง</span></li>
-      </ol>
+      <div class="mode" role="tablist">
+        <button class="mode-btn on" data-mode="keys" role="tab">🔢 คีย์ราคา</button>
+        <button class="mode-btn" data-mode="items" role="tab">🧺 เลือกสินค้า</button>
+        <button class="icon-btn" id="scanBtn" title="สแกนด้วยกล้องมือถือ">📷 <span>กล้อง</span></button>
+      </div>
+
+      <div class="pane keys on" id="pane-keys">
+        <div class="quick">
+          <h3>แตะราคา = ใส่ตะกร้าทันที</h3>
+          <div class="quick-grid" id="quick"></div>
+        </div>
+      </div>
+
+      <div class="pane items" id="pane-items">
+        <input id="search" type="search" placeholder="ค้นหาชื่อสินค้า" autocomplete="off">
+        <div class="cats" id="cats"></div>
+        <div class="grid" id="grid"></div>
+      </div>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="blob"></div>
-      <span class="dot a"></span><span class="dot b"></span><span class="dot c"></span>
-      <div class="kuro"></div>
+
+    <aside class="cart" id="cart">
+      <button class="cart-head" id="cartToggle" aria-expanded="false">
+        <span>ตะกร้า <b id="cartQty">0</b> ชิ้น</span>
+        <span class="cart-head-total" id="cartHeadTotal">฿0</span>
+      </button>
+      <div class="cart-body">
+        <div class="cart-tools">
+          <button class="chip" id="holdBtn">⏸ พักบิล</button>
+          <button class="chip" id="heldBtn">📋 บิลที่พัก <b id="heldCount">0</b></button>
+          <button class="chip" id="discBtn">🏷 ส่วนลด</button>
+          <button class="chip danger" id="clearBtn">🗑 ล้าง</button>
+        </div>
+        <ul class="lines" id="lines"></ul>
+        <div class="cart-empty" id="cartEmpty">
+          <div class="mel-sit" aria-hidden="true"></div>
+          <p>ยังไม่มีของในตะกร้า<br><span>สแกน หรือแตะราคาทางซ้ายได้เลย</span></p>
+        </div>
+        <div class="sum">
+          <div class="row"><span>รวม</span><span id="sub">฿0</span></div>
+          <div class="row disc" id="discRow" hidden><span>ส่วนลด</span><span id="discShow"></span></div>
+          <div class="row total"><span>ยอดชำระ</span><span id="total">฿0</span></div>
+        </div>
+        <button class="pay-btn" id="payBtn" disabled>รับเงิน <small>F4</small></button>
+      </div>
+    </aside>
+  </section>
+
+  <!-- ========== สินค้า ========== -->
+  <section class="view page" id="view-products">
+    <div class="page-head">
+      <h2>สินค้า</h2>
+      <div class="actions">
+        <button class="btn" id="addProd">+ เพิ่มสินค้า</button>
+        <label class="btn ghost">📥 นำเข้า CSV<input type="file" id="importCsv" accept=".csv,text/csv" hidden></label>
+        <button class="btn ghost" id="exportProd">📤 ส่งออก CSV</button>
+      </div>
+    </div>
+    <p class="hint">ไม่ต้องใส่สินค้าครบทุกชิ้นก็ขายได้ ของที่ไม่มีในระบบให้คีย์ราคาเอาเลย · ไฟล์ CSV คอลัมน์: ชื่อ, ราคา, หมวด, สต็อก, บาร์โค้ด, อีโมจิ</p>
+    <div class="low" id="lowBox" hidden></div>
+    <input id="prodSearch" type="search" class="wide" placeholder="ค้นหาชื่อ หมวด หรือบาร์โค้ด">
+    <div class="card tbl"><table><thead><tr><th></th><th>สินค้า</th><th>หมวด</th><th class="r">ราคา</th><th class="r">สต็อก</th><th class="r">จัดการ</th></tr></thead><tbody id="prodRows"></tbody></table></div>
+  </section>
+
+  <!-- ========== รายงาน ========== -->
+  <section class="view page" id="view-report">
+    <div class="page-head">
+      <h2>รายงาน</h2>
+      <div class="actions">
+        <input type="date" id="repDate" aria-label="วันที่">
+        <button class="btn ghost" id="exportBills">📤 ส่งออกบิล CSV</button>
+        <button class="btn" id="shiftBtn">เปิดกะ</button>
+      </div>
+    </div>
+    <div class="shift" id="shiftBox"></div>
+
+    <!-- ตรวจบิลเบิ้ล -->
+    <div class="card dup" id="dupCard">
+      <div class="dup-head">
+        <div>
+          <h3>🔍 ตรวจบิลเบิ้ล</h3>
+          <p class="hint">หาบิลที่ถูกคิดซ้ำ: เวลาเดียวกัน (ถึงวินาที) และยอดเท่ากัน หรือรายการเหมือนกันทุกอย่างห่างกันไม่ถึง 1 นาที</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="dupRun">ตรวจบิลวันนี้</button>
+          <label class="btn ghost" id="dupDrop">📄 ตรวจจาก PDF ระบบเดิม<input type="file" id="dupPdf" accept="application/pdf,.pdf" hidden></label>
+        </div>
+      </div>
+      <div id="dupOut" hidden></div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="two">
+      <div class="card"><h3>ขายดี</h3><ol class="top-list" id="topList"></ol></div>
+      <div class="card"><h3>แยกตามช่องทางจ่าย</h3><div id="byPay"></div></div>
+    </div>
+    <div class="card">
+      <h3>บิลทั้งหมด</h3>
+      <div class="tbl"><table><thead><tr><th>เลขบิล</th><th>เวลา</th><th>รายการ</th><th>จ่ายด้วย</th><th class="r">ยอด</th><th></th></tr></thead><tbody id="billRows"></tbody></table></div>
     </div>
   </section>
 
-  <section class="results" aria-label="ผลการตรวจ">
-    <div class="status" id="status" role="status">รอไฟล์ PDF</div>
+  <!-- ========== ค้างจ่าย ========== -->
+  <section class="view page" id="view-debt">
+    <div class="page-head"><h2>ลูกค้าค้างจ่าย</h2></div>
+    <p class="hint">ตอนรับเงิน เลือก “ค้างจ่าย” แล้วใส่ชื่อลูกค้า ยอดจะมารวมที่นี่ แทนการจดสมุด</p>
+    <div id="debtList"></div>
+  </section>
 
-    <div class="tiles">
-      <div class="tile"><div class="k">บิลที่อ่านได้</div><div class="v"><span id="tBills">–</span><span class="u">บิล</span></div></div>
-      <div class="tile hot"><div class="k">ชุดบิลเบิ้ล</div><div class="v"><span id="tGroups">–</span><span class="u">ชุด</span></div></div>
-      <div class="tile hot"><div class="k">ยอดที่อาจนับเกิน</div><div class="v"><span id="tExtra">–</span><span class="u">บาท</span></div></div>
+  <!-- ========== ตั้งค่า ========== -->
+  <section class="view page" id="view-settings">
+    <div class="page-head"><h2>ตั้งค่าร้าน</h2></div>
+    <div class="set-grid">
+    <form class="card form" id="setForm">
+      <label>ชื่อร้าน<input name="shop" required></label>
+      <label>พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก)<input name="promptpay" inputmode="numeric" placeholder="เช่น 0812345678"></label>
+      <label>ปุ่มราคาด่วน (คั่นด้วยจุลภาค)<input name="quick" inputmode="decimal" placeholder="20, 25, 29, 39"></label>
+      <h3 class="sec">🧾 ใบเสร็จ</h3>
+      <label>หัวใบเสร็จ (ที่อยู่ เบอร์โทร เลขผู้เสียภาษี ฯลฯ บรรทัดละเรื่อง)<textarea name="rcHead" rows="3" placeholder="123 ตลาดนัด ซอย 5&#10;โทร 081-234-5678"></textarea></label>
+      <label>ท้ายใบเสร็จ<textarea name="footer" rows="2" placeholder="ขอบคุณที่อุดหนุนค่ะ"></textarea></label>
+      <label class="check"><input type="checkbox" name="rcQr"> แสดง QR พร้อมเพย์ท้ายใบเสร็จ (ไว้ให้ลูกค้าสแกนจ่ายครั้งหน้า)</label>
+      <h3 class="sec">⚙️ อื่นๆ</h3>
+      <label class="check"><input type="checkbox" name="wake"> ไม่ให้จอดับระหว่างเปิดหน้านี้</label>
+      <label class="check"><input type="checkbox" name="sound"> เสียงติ๊ดตอนใส่ตะกร้า</label>
+      <button class="btn">บันทึก</button>
+    </form>
+    <div class="rc-side">
+      <h3>ตัวอย่างใบเสร็จ</h3>
+      <div class="paper" id="rcPreview"></div>
+      <p class="hint">แก้ช่องทางซ้าย ตัวอย่างเปลี่ยนตามทันที กด “บันทึก” เพื่อใช้จริง</p>
     </div>
-
-    <div class="warn" id="warn" hidden></div>
-
-    <div>
-      <h2>รายการบิลเบิ้ล</h2>
     </div>
-    <div class="groups" id="out">
-      <div class="empty" id="empty">ยังไม่มีผล เลือกไฟล์ PDF ด้านบนเพื่อเริ่มตรวจ</div>
+    <div class="card form">
+      <h3>ข้อมูล</h3>
+      <p class="hint">ข้อมูลทั้งหมดเก็บในเบราว์เซอร์ของเครื่องนี้ ไม่ได้ส่งไปไหน ใช้ได้แม้ไม่มีเน็ต ควรกดสำรองเก็บไว้เป็นระยะ</p>
+      <div class="actions">
+        <button class="btn ghost" id="backupBtn">💾 สำรองข้อมูล</button>
+        <label class="btn ghost">♻️ กู้คืนจากไฟล์<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+        <button class="btn danger" id="resetBtn">ล้างทั้งหมด แล้วใส่ข้อมูลตัวอย่าง</button>
+      </div>
     </div>
   </section>
-</div>
+</main>
 
-<footer>
-  <div class="wrap">ต้องต่ออินเทอร์เน็ตตอนเปิดหน้านี้ เพื่อโหลดตัวอ่าน PDF และฟอนต์ ผลลัพธ์เป็นรายการที่น่าสงสัย ควรตรวจกับบิลจริงอีกครั้งก่อนแก้ไข</div>
-</footer>
+<dialog id="dlg"><form method="dialog" class="dlg" id="dlgBody"></form></dialog>
+<div id="printArea" aria-hidden="true"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -247,17 +247,15 @@ video.scan{width:100%;border-radius:16px;background:#000;aspect-ratio:4/3;object
 .toast button{background:var(--yellow);color:var(--text);border:0;border-radius:999px;padding:4px 14px;font-weight:800;flex:none}
 
 /* ---------- สรุปวันนี้ (หน้าขาย) ---------- */
-.dash{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:12px}
-.hello{display:flex;align-items:center;gap:12px;background:linear-gradient(120deg,var(--pink-soft),#fff 85%);border:2px solid var(--line);border-radius:20px;padding:10px 16px;box-shadow:var(--shadow);min-width:0;overflow:hidden;position:relative}
+.dash{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.hello{display:flex;align-items:center;gap:14px;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit;background:linear-gradient(120deg,var(--pink-soft),#fff 85%);border:2px solid var(--line);border-radius:20px;padding:10px 16px;box-shadow:var(--shadow);min-width:0;overflow:hidden;position:relative}
 .hello::after{content:"🌼";position:absolute;right:12px;top:6px;font-size:1.3rem;opacity:.7}
 .mel-wave{width:58px;height:58px;flex:none;background:url("melody-head.png") center/contain no-repeat;animation:wave 2.4s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes wave{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 .hello-t{font:600 1.15rem/1.3 var(--round);color:var(--pink-ink)}
-.hello-s{font-size:.88rem;color:var(--mute)}
-.stat{background:var(--panel);border:2px solid var(--line);border-radius:20px;padding:10px 16px;box-shadow:var(--shadow);min-width:0}
-.stat .k{font-size:.82rem;color:var(--mute)}
-.stat .v{font:600 1.7rem/1.25 var(--round);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.stat:nth-child(2) .v{color:var(--pink-ink)}
+.hello-s{font-size:1.05rem;color:var(--text);font-weight:500;line-height:1.45;transition:opacity .25s}
+.hello-s.fade{opacity:0}
+.hello:active{transform:scale(.99)}
 .dash-bottom{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px}
 .card-h{display:flex;justify-content:space-between;align-items:baseline}
 .recent{list-style:none;margin:0;padding:0}
@@ -315,8 +313,6 @@ dialog.wide{max-width:min(820px,96vw)}
 
 /* ---------- มือถือ ---------- */
 @media (max-width:1180px){
-  .dash{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .hello{grid-column:1/-1}
   .dash-bottom{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:860px){
@@ -325,7 +321,6 @@ dialog.wide{max-width:min(820px,96vw)}
   .rc-side{position:static}
   .done-wrap{grid-template-columns:minmax(0,1fr)}
   .rc-col{max-height:none}
-  .stat{padding:8px 12px}.stat .v{font-size:1.3rem}
   body{font-size:16px}
   .brand small{display:none}
   .tab{padding:8px 11px;font-size:.92rem}

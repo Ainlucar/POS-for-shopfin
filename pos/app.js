@@ -103,13 +103,9 @@ function renderSell() { renderQuick(); renderCats(); renderGrid(); renderCart();
 /* สรุปวันนี้ + บิลล่าสุด + ขายดี บนหน้าขาย */
 function renderDash() {
   const today = dayKey(Date.now()), bills = S.bills.filter(b => dayKey(b.time) === today), ok = bills.filter(b => !b.void);
-  const sales = ok.reduce((s, b) => s + b.total, 0), items = ok.reduce((s, b) => s + b.items.reduce((a, i) => a + i.qty, 0), 0);
   const h = new Date().getHours();
   $('#helloT').textContent = (h < 11 ? 'อรุณสวัสดิ์ค่ะ' : h < 16 ? 'สวัสดีตอนบ่ายค่ะ' : h < 19 ? 'สวัสดีตอนเย็นค่ะ' : 'สวัสดีตอนค่ำค่ะ') + ' 🎀';
-  $('#helloS').textContent = ok.length ? `ขายไปแล้ว ${ok.length} บิล สู้ๆ นะคะ` : 'ยังไม่มีบิลวันนี้ เริ่มขายกันเลย';
-  $('#dSales').textContent = baht(sales);
-  $('#dBills').textContent = ok.length;
-  $('#dItems').textContent = r2(items);
+  if (!$('#helloS').dataset.on) cheer();
   $('#recent').innerHTML = bills.slice(-6).reverse().map(b => `<li data-id="${b.id}" class="${b.void ? 'voided' : ''}">
       <span class="t">${hm(b.time)}</span><span class="n">${b.items.length} รายการ · ${esc(b.items.map(i => i.name).join(', '))}</span>
       <span class="tag ${b.void ? 'void' : b.pay.method}">${b.void ? 'ยกเลิก' : PAY[b.pay.method]}</span><span class="a">${baht(b.total)}</span></li>`).join('')
@@ -121,6 +117,50 @@ function renderDash() {
   const low = S.products.filter(p => p.low > 0 && p.stock <= p.low).length;
   $('#dLow').hidden = !low; $('#dLow').textContent = `⚠️ ของใกล้หมด ${low} รายการ · ดูในหน้าสินค้า`;
 }
+/* ข้อความให้กำลังใจ (ไม่บอกยอดขาย) เปลี่ยนทุก 25 วินาที หรือแตะเพื่อเปลี่ยน */
+const CHEERS = [
+  'ยิ้มหน่อยค่ะ ลูกค้าเห็นแล้วจะซื้อเพิ่มอีกชิ้น 😊',
+  'ทอนเงินถูก = เทพ ✨ วันนี้เทพแน่นอน',
+  'ของ 20 บาท แต่ความน่ารักของเรา priceless 💖',
+  'เหนื่อยก็พักดื่มน้ำนะ เมโลดี้เป็นห่วง 🥤',
+  'สแกนไว ทอนไว เลิกงานไว 🏃‍♀️💨',
+  'ลูกค้าถามว่ามีอะไรใหม่ ตอบว่า “มีหนูไงคะ” 🎀',
+  'วันนี้เป็นวันที่ดี เพราะเรามาทำงานแล้ว 🌼',
+  'ถ้าลูกค้าต่อราคา ให้ส่งยิ้มแทนส่วนลด 😁',
+  'เก็บของเข้าที่ = บุญ เก็บไม่เข้าที่ = หาไม่เจอ 🙈',
+  'ทุกบิลที่ขายได้ เมโลดี้ได้สตรอว์เบอร์รี่ 1 ลูก 🍓',
+  'อย่าลืมถาม “รับถุงไหมคะ” ช่วยโลกได้นิดนึง 🌏',
+  'ขี้เกียจนิดหน่อยได้ แต่ห้ามขี้เกียจทอนเงิน 💸',
+  'ลูกค้าเยอะ = ร้านปัง ลูกค้าน้อย = ได้จัดชั้น 🧹',
+  'มือไวเหมือนแคชเชียร์ระดับโลก 🏆',
+  'ข้าวกินยัง? ท้องว่างแล้วคิดเลขผิดนะ 🍚',
+  'ปุ่มเยอะแต่ไม่ต้องกลัว เมโลดี้อยู่ข้างๆ 🐰',
+  'ลูกค้าคนต่อไปอาจเป็นลูกค้าประจำของเรา ✌️',
+  'ยืดเส้นยืดสายหน่อย ไหล่จะได้ไม่ร้องไห้ 🙆‍♀️',
+  'ใจเย็นๆ เครื่องคิดเลขไม่หนีไปไหน 😌',
+  'ยิ้มแล้วโลกสดใส ไม่ยิ้มโลกก็สดใสอยู่ดี แต่ยิ้มดีกว่า 😄',
+  'วันนี้ทำดีแล้ว พรุ่งนี้ทำดีอีก เดี๋ยวก็ชินเอง 💪',
+  'ของหมดไม่ใช่ความผิดเรา แต่ต้องบอกเจ้าของนะ 📝',
+  'คนที่สแกนบาร์โค้ดติดตั้งแต่ครั้งแรก คือคนพิเศษ 🔫✨',
+  'ทำงานเหนื่อยไหม? เหนื่อย แต่เราน่ารักไหม? น่ารัก 💗',
+];
+const CHEERS_TIME = [
+  [h => h < 11, 'เช้านี้สดใส กาแฟแก้วแรกอยู่ไหนนะ ☕'],
+  [h => h >= 11 && h < 14, 'ใกล้เที่ยงแล้ว ท้องร้องเพลงยัง 🍜'],
+  [h => h >= 14 && h < 17, 'บ่ายแก่ๆ ง่วงได้ แต่อย่าหลับหน้าเครื่องนะ 😴'],
+  [h => h >= 17, 'อีกนิดเดียวก็ได้กลับบ้านแล้ว สู้ๆ 🌙'],
+];
+let lastCheer = -1, cheerT;
+function cheer() {
+  const el = $('#helloS'); el.dataset.on = '1';
+  const h = new Date().getHours(), pool = [...CHEERS, ...CHEERS_TIME.filter(([f]) => f(h)).map(([, t]) => t)];
+  let i; do { i = Math.floor(Math.random() * pool.length); } while (i === lastCheer && pool.length > 1);
+  lastCheer = i;
+  el.classList.add('fade');
+  setTimeout(() => { el.textContent = pool[i]; el.classList.remove('fade'); }, 250);
+  clearTimeout(cheerT); cheerT = setTimeout(cheer, 25000);
+}
+$('#hello').addEventListener('click', () => { cheer(); focusEntry(); });
 $('#recent').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) showBill(S.bills.find(b => b.id === li.dataset.id)); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
 

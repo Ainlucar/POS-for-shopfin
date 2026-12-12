@@ -82,11 +82,8 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .quick h3{font-size:.9rem;color:var(--mute);font-weight:500;margin:0 0 8px}
 .quick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .qp{border:0;border-radius:18px;background:var(--panel);box-shadow:var(--shadow);border:2px solid var(--line);min-height:96px;font:600 2rem/1 var(--round);color:var(--pink-ink);display:grid;place-content:center;gap:2px;transition:transform .06s}
-.qp small{font:500 .75rem var(--font);color:var(--mute)}
 .qp:hover{border-color:var(--pink-mid);background:var(--panel-2)}
 .qp:active{transform:scale(.95);background:var(--pink-soft)}
-.qp.top1{background:var(--pink);color:#fff;border-color:var(--pink)}
-.qp.top1 small{color:#ffe1ec}
 
 
 .items{gap:10px;align-content:start}

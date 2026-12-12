@@ -177,10 +177,7 @@ $$('.mode-btn').forEach(b => b.onclick = () => { setMode(b.dataset.mode); if (b.
 
 /* ปุ่มราคาด่วน: แตะครั้งเดียวใส่ตะกร้า + บอกว่าวันนี้ขายราคานี้ไปกี่ชิ้นแล้ว */
 function renderQuick() {
-  const today = dayKey(Date.now()), sold = {};
-  S.bills.forEach(b => { if (!b.void && dayKey(b.time) === today) b.items.forEach(i => { if (i.pid.startsWith('price-')) sold[i.price] = (sold[i.price] || 0) + i.qty; }); });
-  const top = Object.entries(sold).sort((a, b) => b[1] - a[1])[0]?.[0];
-  $('#quick').innerHTML = S.settings.quick.map(p => `<button type="button" class="qp${String(p) === top ? ' top1' : ''}" data-p="${p}">฿${p}<small>${sold[p] ? 'วันนี้ ' + r2(sold[p]) + ' ชิ้น' : '&nbsp;'}</small></button>`).join('');
+  $('#quick').innerHTML = S.settings.quick.map(p => `<button type="button" class="qp" data-p="${p}">฿${p}</button>`).join('');
 }
 $('#quick').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b) return;

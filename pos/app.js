@@ -2,7 +2,7 @@
    ข้อมูลทั้งหมดเก็บใน localStorage ของเบราว์เซอร์ ไม่มีเซิร์ฟเวอร์ */
 'use strict';
 
-const KEY = 'shopfin-pos-v1';
+const KEY = 'shopfin-pos-v2';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,31 +12,39 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const hm = t => new Date(t).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
 const PAY = { cash: 'เงินสด', qr: 'พร้อมเพย์', transfer: 'โอน/บัตร', debt: 'ค้างจ่าย' };
+const DEFAULT_QUICK = [20, 25, 29, 35, 39, 45, 49, 59, 69, 79, 89, 99];
+const isTouch = matchMedia('(pointer:coarse)').matches;
 
-/* ---------- ข้อมูลตัวอย่าง ---------- */
+/* ---------- ข้อมูลตัวอย่าง: ร้านของใช้ เริ่ม 20 บาท ----------
+   บาร์โค้ดขึ้นต้น 200 = รหัสใช้ภายในร้าน (ตัวอย่าง) */
 function demoData() {
-  const P = (name, price, cat, emoji, stock, barcode = '', fav = false) => ({ id: uid(), name, price, cat, emoji, stock, low: 5, barcode, fav });
+  let n = 0;
+  const P = (name, price, cat, emoji, stock) => ({ id: uid(), name, price, cat, emoji, stock, low: 3, barcode: '2000000000' + String(++n).padStart(3, '0'), fav: false });
   return {
-    settings: { shop: 'Shopfin', promptpay: '0812345678', footer: 'ขอบคุณที่อุดหนุนค่ะ 💜', wake: false, sound: true },
+    settings: { shop: 'Shopfin', promptpay: '0812345678', footer: 'ขอบคุณที่อุดหนุนนะคะ 🎀', wake: false, sound: true, quick: DEFAULT_QUICK },
     products: [
-      P('น้ำเปล่า 600ml', 7, 'เครื่องดื่ม', '💧', 48, '8850999320014', true),
-      P('โค้ก 325ml', 15, 'เครื่องดื่ม', '🥤', 24, '8851959132012', true),
-      P('ชาเขียวขวด', 20, 'เครื่องดื่ม', '🍵', 18),
-      P('กาแฟกระป๋อง', 15, 'เครื่องดื่ม', '☕', 3),
-      P('นมจืด', 12, 'เครื่องดื่ม', '🥛', 30),
-      P('มาม่า ต้มยำกุ้ง', 7, 'อาหาร', '🍜', 60, '8850987101021', true),
-      P('ข้าวกล่องกะเพรา', 45, 'อาหาร', '🍱', 8),
-      P('ไข่ไก่ (ฟอง)', 5, 'อาหาร', '🥚', 90),
-      P('ขนมปังแผ่น', 25, 'อาหาร', '🍞', 0),
-      P('มันฝรั่งทอด', 20, 'ขนม', '🥔', 22, '', true),
-      P('ช็อกโกแลต', 25, 'ขนม', '🍫', 15),
-      P('ลูกอม', 1, 'ขนม', '🍬', 200),
-      P('ไอติมแท่ง', 15, 'ขนม', '🍦', 4),
-      P('สบู่ก้อน', 18, 'ของใช้', '🧼', 12),
-      P('ยาสีฟัน', 39, 'ของใช้', '🪥', 9),
-      P('ทิชชู่', 10, 'ของใช้', '🧻', 25),
-      P('ถุงขยะ', 29, 'ของใช้', '🗑️', 2),
-      P('ถ่าน AA (คู่)', 20, 'ของใช้', '🔋', 14),
+      P('ฟองน้ำล้างจาน (แพ็ค 3)', 20, 'ครัว', '🧽', 30),
+      P('ถุงมือยาง', 25, 'ครัว', '🧤', 18),
+      P('กล่องถนอมอาหาร', 35, 'ครัว', '🥡', 12),
+      P('ช้อนส้อม (ชุด)', 20, 'ครัว', '🥄', 25),
+      P('แก้วน้ำพลาสติก', 20, 'ครัว', '🥤', 20),
+      P('ที่เปิดขวด', 20, 'ครัว', '🍾', 2),
+      P('แปรงสีฟัน', 20, 'ห้องน้ำ', '🪥', 40),
+      P('ฝักบัวอาบน้ำ', 59, 'ห้องน้ำ', '🚿', 6),
+      P('ขันน้ำ', 25, 'ห้องน้ำ', '🪣', 10),
+      P('ไม้แขวนเสื้อ (แพ็ค 6)', 29, 'ซักผ้า', '👕', 15),
+      P('ไม้หนีบผ้า (แพ็ค 20)', 20, 'ซักผ้า', '📎', 22),
+      P('ตะกร้าผ้า', 79, 'ซักผ้า', '🧺', 4),
+      P('ถุงขยะ (ม้วน)', 25, 'ทำความสะอาด', '🗑️', 35),
+      P('ผ้าไมโครไฟเบอร์', 20, 'ทำความสะอาด', '🧻', 28),
+      P('ไม้กวาด', 69, 'ทำความสะอาด', '🧹', 5),
+      P('เทปใส', 20, 'เครื่องเขียน', '📏', 3),
+      P('ปากกา (แพ็ค 3)', 20, 'เครื่องเขียน', '🖊️', 50),
+      P('กรรไกร', 29, 'เครื่องเขียน', '✂️', 9),
+      P('ถ่าน AA (แพ็ค 4)', 39, 'จิปาถะ', '🔋', 16),
+      P('ปลั๊กพ่วง 3 ช่อง', 99, 'จิปาถะ', '🔌', 0),
+      P('กิ๊บติดผม', 20, 'จิปาถะ', '🎀', 45),
+      P('ร่มพับ', 89, 'จิปาถะ', '☂️', 7),
     ],
     bills: [], held: [], shifts: [], seq: 0, cart: { items: [], disc: null }
   };
@@ -45,6 +53,13 @@ function demoData() {
 let S;
 try { S = JSON.parse(localStorage.getItem(KEY)); } catch { S = null; }
 if (!S || !Array.isArray(S.products)) S = demoData();
+function fixData() { // ข้อมูลจากไฟล์สำรองรุ่นเก่าอาจไม่มีบางช่อง
+  const d = demoData();
+  S.settings = { ...d.settings, ...S.settings }; if (!Array.isArray(S.settings.quick) || !S.settings.quick.length) S.settings.quick = DEFAULT_QUICK;
+  for (const k of ['bills', 'held', 'shifts']) if (!Array.isArray(S[k])) S[k] = [];
+  S.seq ??= 0; S.cart ??= { items: [], disc: null };
+}
+fixData();
 const save = () => localStorage.setItem(KEY, JSON.stringify(S));
 
 /* ---------- เสียง / toast ---------- */
@@ -61,10 +76,10 @@ function beep(f = 880, ms = 60) {
 let toastT;
 function toast(msg, undo) {
   const t = $('#toast');
-  t.innerHTML = esc(msg) + (undo ? '<button type="button">ย้อนกลับ</button>' : '');
+  t.innerHTML = '<span>' + esc(msg) + '</span>' + (undo ? '<button type="button">ย้อนกลับ</button>' : '');
   if (undo) t.querySelector('button').onclick = () => { undo(); t.classList.remove('show'); };
   t.classList.add('show');
-  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2200);
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), undo ? 5000 : 2400);
 }
 
 /* ---------- เมนู ---------- */
@@ -74,80 +89,188 @@ function go(v) {
   $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'view-' + v));
   ({ sell: renderSell, products: renderProducts, report: renderReport, debt: renderDebt, settings: renderSettings })[v]();
+  if (v === 'sell') focusEntry();
 }
 $$('.tab').forEach(b => b.onclick = () => go(b.dataset.view));
 
 /* ---------- หน้าขาย ---------- */
-let cat = '⭐ ขายบ่อย';
-const cats = () => ['⭐ ขายบ่อย', 'ทั้งหมด', ...new Set(S.products.map(p => p.cat).filter(Boolean))];
-const norm = s => String(s).toLowerCase().replace(/\s+/g, '');
+const entry = $('#entry');
+// มือถือ/แท็บเล็ต: ไม่โฟกัสเอง จะได้ไม่เด้งคีย์บอร์ดบังจอ  คอม: โฟกัสค้างไว้ให้เครื่องยิงบาร์โค้ดใช้ได้ตลอด
+const focusEntry = () => { if (!isTouch && !dlg.open && view === 'sell') entry.focus(); };
 
-function renderSell() { renderCats(); renderGrid(); renderCart(); }
+function renderSell() { renderQuick(); renderCats(); renderGrid(); renderCart(); updateEntryLabel(); }
 
-function renderCats() {
-  const list = cats();
-  if (!list.includes(cat)) cat = 'ทั้งหมด';
-  $('#cats').innerHTML = list.map(c => `<button class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
-  $$('#cats .chip').forEach(b => b.onclick = () => { cat = b.dataset.c; $('#search').value = ''; renderCats(); renderGrid(); });
+/* โหมด คีย์ราคา / เลือกสินค้า */
+let mode = 'keys';
+function setMode(m) {
+  mode = m;
+  $$('.mode-btn').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  $('#pane-keys').classList.toggle('on', m === 'keys');
+  $('#pane-items').classList.toggle('on', m === 'items');
+  if (m === 'items') renderGrid();
+}
+$$('.mode-btn').forEach(b => b.onclick = () => { setMode(b.dataset.mode); if (b.dataset.mode === 'items' && !isTouch) $('#search').focus(); });
+
+/* ปุ่มราคาด่วน: แตะครั้งเดียวใส่ตะกร้า + บอกว่าวันนี้ขายราคานี้ไปกี่ชิ้นแล้ว */
+function renderQuick() {
+  const today = dayKey(Date.now()), sold = {};
+  S.bills.forEach(b => { if (!b.void && dayKey(b.time) === today) b.items.forEach(i => { if (i.pid.startsWith('price-')) sold[i.price] = (sold[i.price] || 0) + i.qty; }); });
+  const top = Object.entries(sold).sort((a, b) => b[1] - a[1])[0]?.[0];
+  $('#quick').innerHTML = S.settings.quick.map(p => `<button type="button" class="qp${String(p) === top ? ' top1' : ''}" data-p="${p}">฿${p}<small>${sold[p] ? 'วันนี้ ' + r2(sold[p]) + ' ชิ้น' : '&nbsp;'}</small></button>`).join('');
+}
+$('#quick').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]'); if (!b) return;
+  // พิมพ์จำนวนแล้วกด × ไว้ก่อน เช่น "3×" แล้วแตะ ฿20 = 3 ชิ้น (ต้องมี × กันแตะพลาดแล้วได้ 20 ชิ้น)
+  const m = entry.value.trim().match(/^(\d+(?:\.\d+)?)\s*[×x*]$/i);
+  const qty = m && +m[1] > 0 ? +m[1] : 1;
+  addKeyed(+b.dataset.p, qty);
+  entry.value = ''; updateEntryLabel(); focusEntry();
+});
+
+/* ปุ่มตัวเลข */
+$('#pad').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); }); // ไม่ให้แย่งโฟกัส
+$('#pad').addEventListener('click', e => {
+  const k = e.target.closest('button')?.dataset.k; if (!k) return;
+  let v = entry.value;
+  if (k === 'bs') v = v.slice(0, -1);
+  else if (k === 'c') v = '';
+  else if (k === 'x') { if (v && !/[×x*]/i.test(v)) v += '×'; }
+  else if (k === 'ok') return submitEntry();
+  else if (k === '.') { if (!/\.\d*$/.test(v)) v += v && /\d$/.test(v) ? '.' : '0.'; }
+  else v += k;
+  entry.value = v; updateEntryLabel();
+});
+
+/* อ่านสิ่งที่พิมพ์: "25" = ราคา, "3×25" = 3 ชิ้น ชิ้นละ 25, ตัวเลขยาว = บาร์โค้ด, ตัวหนังสือ = ค้นหา */
+function parseEntry(raw) {
+  const v = raw.trim().replace(/,/g, '');
+  if (!v) return { kind: 'empty' };
+  let qty = 1, body = v;
+  const m = v.match(/^(\d+(?:\.\d+)?)\s*[×x*]\s*(.+)$/i);
+  if (m) { qty = parseFloat(m[1]); body = m[2].trim(); }
+  if (!body) return { kind: 'partial', qty };
+  const prod = S.products.find(p => p.barcode && p.barcode === body);
+  if (prod) return { kind: 'product', prod, qty };
+  if (/^\d{7,}$/.test(body)) return { kind: 'unknown', code: body, qty };
+  if (/^\d+(\.\d+)?$/.test(body)) { const price = parseFloat(body); return price > 0 ? { kind: 'price', price, qty } : { kind: 'empty' }; }
+  return { kind: 'text', text: v };
+}
+function updateEntryLabel() {
+  const p = parseEntry(entry.value), L = $('#entryLabel');
+  L.innerHTML = ({
+    empty: () => 'สแกนบาร์โค้ด หรือพิมพ์ราคา',
+    partial: () => `${p.qty} ชิ้น × <b>ราคาเท่าไร?</b> พิมพ์ราคา หรือแตะปุ่มราคา`,
+    product: () => `<b>${esc(p.prod.emoji)} ${esc(p.prod.name)}</b> ${p.qty > 1 ? p.qty + ' × ' : ''}${baht(p.prod.price)}`,
+    unknown: () => 'บาร์โค้ดนี้ยังไม่มีในระบบ กด Enter เพื่อเพิ่ม',
+    price: () => p.qty > 1 ? `${p.qty} ชิ้น × ${baht(p.price)} = <b>${baht(p.qty * p.price)}</b>` : `ราคา <b>${baht(p.price)}</b> กด Enter ใส่ตะกร้า`,
+    text: () => 'กด Enter เพื่อค้นหาสินค้า',
+  })[p.kind]();
+}
+entry.addEventListener('input', updateEntryLabel);
+$('#entryForm').addEventListener('submit', e => { e.preventDefault(); submitEntry(); });
+
+function submitEntry() {
+  const p = parseEntry(entry.value);
+  if (p.kind === 'empty' || p.kind === 'partial') return focusEntry();
+  if (p.kind === 'product') addToCart(p.prod.id, p.qty);
+  else if (p.kind === 'price') addKeyed(p.price, p.qty);
+  else if (p.kind === 'unknown') { entry.value = ''; updateEntryLabel(); return unknownBarcode(p.code, p.qty); }
+  else { $('#search').value = p.text; setMode('items'); }
+  entry.value = ''; updateEntryLabel(); focusEntry();
 }
 
+function addKeyed(price, qty = 1) {
+  price = r2(price); qty = r2(qty);
+  const pid = 'price-' + price;
+  const line = S.cart.items.find(i => i.pid === pid);
+  if (line) line.qty = r2(line.qty + qty);
+  else S.cart.items.push({ pid, name: 'สินค้า ' + baht(price), price, qty });
+  beep(); save(); renderCart(pid);
+}
+
+function unknownBarcode(code, qty) {
+  openDlg(`${head('บาร์โค้ดใหม่')}<p class="hint">รหัส <b>${esc(code)}</b> ยังไม่มีในระบบ ใส่ชื่อกับราคาครั้งเดียว ครั้งหน้าสแกนแล้วขึ้นเลย</p>
+    <label>ราคา (บาท)<input class="big-input" id="ubp" inputmode="decimal" placeholder="20"></label>
+    <label>ชื่อสินค้า (ไม่ใส่ก็ได้)<input id="ubn" placeholder="เช่น แก้วลายหมี"></label>
+    <div class="foot"><button type="button" class="btn ghost" id="ubonce">ขายครั้งนี้ ไม่บันทึก</button><button type="button" class="btn" id="ubsave">บันทึก + ใส่ตะกร้า</button></div>`, f => {
+    const pi = f.querySelector('#ubp'); pi.focus();
+    const price = () => { const v = parseFloat(pi.value); if (!(v > 0)) { pi.focus(); return 0; } return r2(v); };
+    f.querySelector('#ubonce').onclick = () => { const v = price(); if (v) { addKeyed(v, qty); closeDlg(); } };
+    const ok = () => {
+      const v = price(); if (!v) return;
+      const p = { id: uid(), name: f.querySelector('#ubn').value.trim() || 'สินค้า ' + code.slice(-4), price: v, cat: 'อื่นๆ', emoji: '🛍️', stock: 0, low: 0, barcode: code, fav: false };
+      S.products.push(p); save(); closeDlg(); addToCart(p.id, qty); toast('บันทึกบาร์โค้ดแล้ว');
+    };
+    f.querySelector('#ubsave').onclick = ok;
+    f.querySelector('#ubn').onkeydown = pi.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+  });
+}
+
+/* เลือกสินค้า */
+let cat = 'ทั้งหมด';
+const norm = s => String(s).toLowerCase().replace(/\s+/g, '');
+function renderCats() {
+  const list = ['ทั้งหมด', ...new Set(S.products.map(p => p.cat).filter(Boolean))];
+  if (!list.includes(cat)) cat = 'ทั้งหมด';
+  $('#cats').innerHTML = list.map(c => `<button class="chip${c === cat ? ' on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+}
+$('#cats').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; cat = b.dataset.c; $('#search').value = ''; renderCats(); renderGrid(); });
 function renderGrid() {
   const q = norm($('#search').value);
   let list = S.products;
-  if (q) list = list.filter(p => norm(p.name).includes(q) || (p.barcode && p.barcode.includes(q)) || norm(p.cat).includes(q));
-  else if (cat === '⭐ ขายบ่อย') { list = list.filter(p => p.fav); if (!list.length) list = S.products; }
+  if (q) list = list.filter(p => norm(p.name + p.cat).includes(q) || (p.barcode && p.barcode.includes(q)));
   else if (cat !== 'ทั้งหมด') list = list.filter(p => p.cat === cat);
+  list = [...list].sort((a, b) => b.fav - a.fav);
   const inCart = Object.fromEntries(S.cart.items.map(i => [i.pid, i.qty]));
   $('#grid').innerHTML = list.length ? list.map(p => {
     const cls = p.stock <= 0 ? ' out' : p.stock <= p.low ? ' low' : '';
     const st = p.stock <= 0 ? 'หมด' : `เหลือ ${p.stock}`;
     return `<button class="item${cls}" data-id="${p.id}">
-      ${p.fav ? '<span class="star">⭐</span>' : ''}${inCart[p.id] ? `<span class="incart">${inCart[p.id]}</span>` : ''}
-      <span class="emo">${esc(p.emoji || '🛍️')}</span><span class="nm">${esc(p.name)}</span>
+      ${inCart[p.id] ? `<span class="incart">${inCart[p.id]}</span>` : ''}
+      <span class="emo">${esc(p.emoji || '🛍️')}</span><span class="nm">${p.fav ? '⭐ ' : ''}${esc(p.name)}</span>
       <span class="pr">${baht(p.price)}</span><span class="st">${st}</span></button>`;
-  }).join('') : `<div class="nores">ไม่พบ “${esc($('#search').value)}” <br><button class="btn sm" id="quickAdd">+ เพิ่มเป็นสินค้าใหม่</button></div>`;
-  $$('#grid .item').forEach(b => b.onclick = () => addToCart(b.dataset.id));
+  }).join('') : `<div class="nores">ไม่พบ “${esc($('#search').value)}”<button class="btn sm" id="quickAdd">+ เพิ่มเป็นสินค้าใหม่</button></div>`;
   const qa = $('#quickAdd'); if (qa) qa.onclick = () => editProduct(null, { name: $('#search').value });
 }
-
+$('#grid').addEventListener('click', e => { const b = e.target.closest('.item'); if (b) addToCart(b.dataset.id); });
 $('#search').addEventListener('input', renderGrid);
 $('#search').addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
-  const v = e.target.value.trim(); if (!v) return;
-  const exact = S.products.find(p => p.barcode && p.barcode === v);
   const shown = $$('#grid .item');
-  if (exact) addToCart(exact.id);
-  else if (shown.length === 1) addToCart(shown[0].dataset.id);
-  else return;
-  e.target.value = ''; renderGrid();
+  if (shown.length === 1) { addToCart(shown[0].dataset.id); e.target.value = ''; renderGrid(); }
 });
 
 function addToCart(pid, qty = 1) {
   const p = S.products.find(x => x.id === pid); if (!p) return;
   const line = S.cart.items.find(i => i.pid === pid);
-  const have = (line?.qty || 0) + qty;
-  if (p.stock < have) toast(p.stock <= 0 ? `${p.name} หมดสต็อกแล้ว (ขายต่อได้ สต็อกจะติดลบ)` : `${p.name} เหลือแค่ ${p.stock}`);
+  const want = (line?.qty || 0) + qty;
+  if (p.stock < want && p.low > 0) toast(p.stock <= 0 ? `${p.name} สต็อกหมดแล้ว (ขายต่อได้)` : `${p.name} เหลือแค่ ${p.stock}`);
   if (line) line.qty = r2(line.qty + qty);
   else S.cart.items.push({ pid, name: p.name, price: p.price, qty });
-  beep(); save(); renderCart(pid); renderGrid();
+  beep(); save(); renderCart(pid); if (mode === 'items') renderGrid();
 }
 
+/* ตะกร้า */
+function discAmount(sub) {
+  const d = S.cart.disc; if (!d || !d.value) return 0;
+  return Math.min(sub, r2(d.type === '%' ? sub * d.value / 100 : d.value));
+}
+const cartSub = () => r2(S.cart.items.reduce((s, i) => s + i.price * i.qty, 0));
+const cartTotal = () => { const sub = cartSub(); return Math.max(0, r2(sub - discAmount(sub))); };
+
 function renderCart(flashId) {
-  const c = S.cart, items = c.items;
-  const sub = r2(items.reduce((s, i) => s + i.price * i.qty, 0));
-  const disc = discAmount(sub);
-  const total = Math.max(0, r2(sub - disc));
+  const items = S.cart.items, sub = cartSub(), disc = discAmount(sub), total = cartTotal();
   const qty = r2(items.reduce((s, i) => s + i.qty, 0));
   $('#lines').innerHTML = items.map((i, n) => `<li class="line${i.pid === flashId ? ' flash' : ''}" data-n="${n}">
       <div><div class="nm">${esc(i.name)}</div><div class="unit">${baht(i.price)} × ${i.qty}</div></div>
       <div class="amt">${baht(i.price * i.qty)}</div>
-      <div class="qty"><button data-a="-" aria-label="ลด">−</button><input class="n" value="${i.qty}" inputmode="decimal" aria-label="จำนวน"><button data-a="+" aria-label="เพิ่ม">+</button>
-      <button class="del" data-a="x" aria-label="ลบ">✕</button></div></li>`).join('');
+      <div class="qty"><button type="button" data-a="-" aria-label="ลดจำนวน">−</button><input class="n" value="${i.qty}" inputmode="decimal" aria-label="จำนวน"><button type="button" data-a="+" aria-label="เพิ่มจำนวน">+</button>
+      <button type="button" class="del" data-a="x" aria-label="ลบรายการ">✕</button></div></li>`).join('');
   $('#cartEmpty').hidden = items.length > 0;
   $('#lines').hidden = !items.length;
   $('#sub').textContent = baht(sub);
-  $('#discShow').textContent = disc ? '−' + baht(disc) + (c.disc.type === '%' ? ` (${c.disc.value}%)` : '') : '';
-  $('#discBtn').textContent = disc ? 'แก้ส่วนลด' : '+ ส่วนลดท้ายบิล';
+  $('#discRow').hidden = !disc;
+  $('#discShow').textContent = disc ? '−' + baht(disc) + (S.cart.disc.type === '%' ? ` (${S.cart.disc.value}%)` : '') : '';
   $('#total').textContent = baht(total);
   $('#cartHeadTotal').textContent = baht(total);
   $('#cartQty').textContent = qty;
@@ -155,11 +278,6 @@ function renderCart(flashId) {
   $('#heldCount').textContent = S.held.length;
   const fl = $('#lines .flash'); if (fl) fl.scrollIntoView({ block: 'nearest' });
 }
-function discAmount(sub) {
-  const d = S.cart.disc; if (!d || !d.value) return 0;
-  return Math.min(sub, r2(d.type === '%' ? sub * d.value / 100 : d.value));
-}
-const cartTotal = () => { const sub = r2(S.cart.items.reduce((s, i) => s + i.price * i.qty, 0)); return Math.max(0, r2(sub - discAmount(sub))); };
 
 $('#lines').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -168,67 +286,57 @@ $('#lines').addEventListener('click', e => {
   if (b.dataset.a === '-') line.qty = r2(line.qty - 1);
   if (b.dataset.a === 'x' || line.qty <= 0) {
     const removed = S.cart.items.splice(n, 1)[0];
-    toast(`ลบ ${removed.name} แล้ว`, () => { S.cart.items.splice(n, 0, removed); save(); renderCart(); renderGrid(); });
+    if (b.dataset.a === '-') removed.qty = 1; // ย้อนกลับแล้วได้ 1 ชิ้นคืน ไม่ใช่ 0
+    toast(`ลบ ${removed.name} แล้ว`, () => { S.cart.items.splice(n, 0, removed); save(); renderCart(); if (mode === 'items') renderGrid(); });
   }
-  save(); renderCart(); renderGrid();
+  save(); renderCart(); if (mode === 'items') renderGrid();
 });
 $('#lines').addEventListener('change', e => {
   if (!e.target.classList.contains('n')) return;
   const n = +e.target.closest('.line').dataset.n, v = parseFloat(e.target.value);
   if (v > 0) S.cart.items[n].qty = r2(v); else S.cart.items.splice(n, 1);
-  save(); renderCart(); renderGrid();
+  save(); renderCart(); if (mode === 'items') renderGrid();
 });
-$('#cartToggle').onclick = () => $('#cart').classList.toggle('open');
+$('#cartToggle').onclick = () => { const o = $('#cart').classList.toggle('open'); $('#cartToggle').setAttribute('aria-expanded', o); };
 
 $('#clearBtn').onclick = () => {
   if (!S.cart.items.length) return;
   const old = S.cart; S.cart = { items: [], disc: null };
-  save(); renderCart(); renderGrid();
-  toast('ล้างตะกร้าแล้ว', () => { S.cart = old; save(); renderCart(); renderGrid(); });
+  save(); renderCart(); if (mode === 'items') renderGrid();
+  toast('ล้างตะกร้าแล้ว', () => { S.cart = old; save(); renderCart(); if (mode === 'items') renderGrid(); });
 };
 
 /* ---------- dialog helper ---------- */
 const dlg = $('#dlg');
 function openDlg(html, onReady) {
   $('#dlgBody').innerHTML = html;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
   onReady?.($('#dlgBody'));
 }
 const closeDlg = () => dlg.close();
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
+dlg.addEventListener('close', () => setTimeout(focusEntry, 0));
 const head = t => `<h3>${t}<button class="x" value="close" aria-label="ปิด">✕</button></h3>`;
 
 /* ---------- ส่วนลด ---------- */
 $('#discBtn').onclick = () => {
+  if (!S.cart.items.length) return toast('ตะกร้าว่าง');
   const d = S.cart.disc || { type: '฿', value: '' };
   openDlg(`${head('ส่วนลดท้ายบิล')}
     <div class="methods" style="grid-template-columns:1fr 1fr">
       <button type="button" data-t="฿" class="${d.type === '฿' ? 'on' : ''}"><span>฿</span>ลดเป็นบาท</button>
       <button type="button" data-t="%" class="${d.type === '%' ? 'on' : ''}"><span>%</span>ลดเป็นเปอร์เซ็นต์</button></div>
-    <input class="big-input" id="dv" inputmode="decimal" value="${d.value}" placeholder="0">
+    <input class="big-input" id="dv" inputmode="decimal" value="${d.value}" placeholder="0" aria-label="ส่วนลด">
     <div class="foot"><button type="button" class="btn ghost" id="dclr">ไม่ลด</button><button type="button" class="btn" id="dok">ตกลง</button></div>`, f => {
     let t = d.type;
     f.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { t = b.dataset.t; f.querySelectorAll('[data-t]').forEach(x => x.classList.toggle('on', x === b)); });
-    f.querySelector('#dv').focus();
+    const dv = f.querySelector('#dv'); dv.focus();
     f.querySelector('#dclr').onclick = () => { S.cart.disc = null; save(); renderCart(); closeDlg(); };
-    f.querySelector('#dok').onclick = () => { const v = parseFloat(f.querySelector('#dv').value) || 0; S.cart.disc = v ? { type: t, value: t === '%' ? Math.min(v, 100) : v } : null; save(); renderCart(); closeDlg(); };
+    const ok = () => { const v = parseFloat(dv.value) || 0; S.cart.disc = v > 0 ? { type: t, value: t === '%' ? Math.min(v, 100) : v } : null; save(); renderCart(); closeDlg(); };
+    f.querySelector('#dok').onclick = ok;
+    dv.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
   });
 };
-
-/* ---------- ของไม่มีรหัส ---------- */
-$('#customBtn').onclick = () => openDlg(`${head('ขายของไม่มีรหัส')}
-  <label>ชื่อ (ไม่ใส่ก็ได้)<input id="cn" placeholder="เช่น ผักชั่งกิโล"></label>
-  <label>ราคา (บาท)<input class="big-input" id="cp" inputmode="decimal" placeholder="0"></label>
-  <div class="foot"><button type="button" class="btn" id="cok">ใส่ตะกร้า</button></div>`, f => {
-  f.querySelector('#cp').focus();
-  const ok = () => {
-    const price = parseFloat(f.querySelector('#cp').value); if (!(price > 0)) return f.querySelector('#cp').focus();
-    S.cart.items.push({ pid: 'custom-' + uid(), name: f.querySelector('#cn').value.trim() || 'สินค้าอื่นๆ', price: r2(price), qty: 1 });
-    beep(); save(); renderCart(); closeDlg();
-  };
-  f.querySelector('#cok').onclick = ok;
-  f.querySelector('#cp').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
-});
 
 /* ---------- พักบิล ---------- */
 $('#holdBtn').onclick = () => {
@@ -265,7 +373,9 @@ function openPay() {
   if (!S.cart.items.length) return;
   const total = cartTotal();
   let method = 'cash';
-  const notes = [...new Set([total, ...[20, 50, 100, 500, 1000].filter(n => n > total), Math.ceil(total / 100) * 100].filter(n => n >= total))].sort((a, b) => a - b).slice(0, 5);
+  // ปุ่มเงินที่ลูกค้าน่าจะยื่นมา: พอดี + ปัดขึ้นเป็นหลัก 10/50/100/500/1000 (เช่น ยอด 516 = 520, 550, 600, 1000)
+  const up = n => Math.ceil(total / n) * n;
+  const notes = [...new Set([total, up(10), up(20), up(50), up(100), up(500), up(1000)])].filter(n => n >= total).sort((a, b) => a - b).slice(0, 6);
   openDlg(`${head('รับเงิน')}
     <div class="due"><div class="k">ยอดที่ต้องจ่าย</div><div class="v">${baht(total)}</div></div>
     <div class="methods">${Object.entries({ cash: '💵', qr: '📱', transfer: '💳', debt: '📒' }).map(([k, i]) => `<button type="button" data-m="${k}" class="${k === method ? 'on' : ''}"><span>${i}</span>${PAY[k]}</button>`).join('')}</div>
@@ -286,7 +396,7 @@ function openPay() {
         upd(); setTimeout(() => inp.focus(), 50);
       } else if (method === 'qr') {
         const id = S.settings.promptpay;
-        pm.innerHTML = id ? `<div class="qrbox">${qrSvg(promptPayPayload(id, total))}<div class="pp">PromptPay · ${esc(id)}</div><div>${baht(total)}</div></div><p class="hint">ให้ลูกค้าสแกน แล้วดูสลิปให้ยอดตรงก่อนกดยืนยัน</p>`
+        pm.innerHTML = id ? `<div class="qrbox">${qrSvg(promptPayPayload(id, total))}<div class="pp">PromptPay · ${esc(id)}</div><div class="amt">${baht(total)}</div></div><p class="hint">ให้ลูกค้าสแกน แล้วดูสลิปให้ยอดตรงก่อนกดยืนยัน</p>`
           : `<p class="empty">ยังไม่ได้ใส่เบอร์พร้อมเพย์ ไปที่ ⚙️ ตั้งค่า</p>`;
         ok.disabled = false;
       } else if (method === 'transfer') {
@@ -322,18 +432,18 @@ function checkout(method, received, customer) {
   items.forEach(i => { const p = S.products.find(x => x.id === i.pid); if (p) p.stock = r2(p.stock - i.qty); });
   S.bills.push(bill);
   S.cart = { items: [], disc: null };
-  save(); renderCart(); renderGrid(); $('#cart').classList.remove('open'); updateDebtPill();
+  save(); renderCart(); renderGrid(); renderQuick(); $('#cart').classList.remove('open'); updateDebtPill();
   beep(1320, 120);
   return bill;
 }
 
 function showDone(bill) {
-  openDlg(`<div class="done"><div class="kuro-big"></div>
-      <div>ขายสำเร็จ · บิล ${bill.no}</div>
-      ${bill.pay.method === 'cash' ? `<div class="hint">ทอนเงิน</div><div class="v">${baht(bill.pay.change)}</div>` : `<div class="v">${baht(bill.total)}</div><div class="hint">${PAY[bill.pay.method]}${bill.pay.customer ? ' · ' + esc(bill.pay.customer) : ''}</div>`}</div>
+  openDlg(`<div class="done"><div class="mel" aria-hidden="true"></div>
+      <div><b>ขายสำเร็จ</b> · บิล ${bill.no}</div>
+      ${bill.pay.method === 'cash' ? `<div class="k">ทอนเงิน</div><div class="v">${baht(bill.pay.change)}</div>` : `<div class="v">${baht(bill.total)}</div><div class="hint">${PAY[bill.pay.method]}${bill.pay.customer ? ' · ' + esc(bill.pay.customer) : ''}</div>`}</div>
     <div class="foot"><button type="button" class="btn ghost" id="prt">🧾 พิมพ์ใบเสร็จ</button><button type="button" class="btn" id="nxt">บิลถัดไป ➜</button></div>`, f => {
     f.querySelector('#prt').onclick = () => printReceipt(bill);
-    f.querySelector('#nxt').onclick = () => { closeDlg(); $('#search').focus(); };
+    f.querySelector('#nxt').onclick = closeDlg;
     f.querySelector('#nxt').focus();
   });
 }
@@ -616,7 +726,7 @@ function renderDebt() {
     return `<div class="card debt-card"><div><div class="who">${esc(n)}</div><div class="hint">${by[n].length} บิล · เก่าสุด ${new Date(by[n][0].time).toLocaleDateString('th-TH')}</div></div>
       <div class="amt">${baht(t)}</div>
       <div class="actions"><button class="btn sm good" data-pay="${esc(n)}" data-with="cash">รับเงินสดแล้ว</button><button class="btn sm ghost" data-pay="${esc(n)}" data-with="qr">รับโอนแล้ว</button></div></div>`;
-  }).join('') : '<div class="empty"><div class="kuro-sm" style="margin:0 auto 8px"></div>ไม่มีใครค้างจ่าย 🎉</div>';
+  }).join('') : '<div class="empty"><div class="mel-sit" style="margin:0 auto 8px"></div>ไม่มีใครค้างจ่าย 🎉</div>';
 }
 $('#debtList').addEventListener('click', e => {
   const b = e.target.closest('[data-pay]'); if (!b) return;
@@ -630,17 +740,20 @@ $('#debtList').addEventListener('click', e => {
 function renderSettings() {
   const f = $('#setForm');
   ['shop', 'promptpay', 'footer'].forEach(k => f[k].value = S.settings[k] || '');
+  f.quick.value = S.settings.quick.join(', ');
   f.wake.checked = !!S.settings.wake; f.sound.checked = !!S.settings.sound;
 }
 $('#setForm').onsubmit = e => {
   e.preventDefault(); const f = e.target;
   Object.assign(S.settings, { shop: f.shop.value.trim() || 'Shopfin', promptpay: f.promptpay.value.replace(/\D/g, ''), footer: f.footer.value, wake: f.wake.checked, sound: f.sound.checked });
+  const q = [...new Set(f.quick.value.split(/[,\s]+/).map(parseFloat).filter(n => n > 0).map(r2))];
+  S.settings.quick = q.length ? q : DEFAULT_QUICK;
   save(); applySettings(); toast('บันทึกแล้ว');
 };
 $('#backupBtn').onclick = () => download(`shopfin-backup-${dayKey(Date.now())}.json`, JSON.stringify(S), 'application/json');
 $('#restoreFile').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
-  try { const d = JSON.parse((await file.text()).replace(/^﻿/, '')); if (!Array.isArray(d.products)) throw 0; S = d; save(); applySettings(); go('sell'); toast('กู้คืนข้อมูลแล้ว'); }
+  try { const d = JSON.parse((await file.text()).replace(/^﻿/, '')); if (!Array.isArray(d.products)) throw 0; S = d; fixData(); save(); applySettings(); go('sell'); toast('กู้คืนข้อมูลแล้ว'); }
   catch { toast('ไฟล์ไม่ถูกต้อง'); }
   e.target.value = '';
 };
@@ -664,8 +777,14 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 /* ---------- คีย์ลัด ---------- */
 document.addEventListener('keydown', e => {
   if (dlg.open) return;
-  if (e.key === 'F2' || (e.key === '/' && document.activeElement.tagName !== 'INPUT')) { e.preventDefault(); go('sell'); $('#search').focus(); }
-  if ((e.key === 'F4' || (e.key === 'Enter' && e.ctrlKey)) && view === 'sell') { e.preventDefault(); openPay(); }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  if (e.key === 'F2') { e.preventDefault(); go('sell'); entry.focus(); return; }
+  if ((e.key === 'F4' || (e.key === 'Enter' && e.ctrlKey)) && view === 'sell') { e.preventDefault(); openPay(); return; }
+  if (e.key === 'Escape' && view === 'sell' && document.activeElement === entry) { entry.value = ''; updateEntryLabel(); return; }
+  // หน้าขาย: พิมพ์ตัวเลข/สแกน ตอนที่ไม่ได้อยู่ในช่องไหน ให้วิ่งเข้าช่องหลักเอง (ตัวแรกไม่หาย)
+  if (view === 'sell' && !typing && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault(); entry.focus(); entry.value += e.key; updateEntryLabel();
+  }
 });
 
 /* ---------- นาฬิกา ---------- */

@@ -194,6 +194,8 @@ function parseEntry(raw) {
   const v = raw.trim().replace(/,/g, '');
   if (!v) return { kind: 'empty' };
   let qty = 1, body = v;
+  const q = v.match(/^(\d+(?:\.\d+)?)\s*[×x*]$/i); // "3×" = ใส่จำนวนแล้ว รอสแกน/ราคา
+  if (q) return +q[1] > 0 ? { kind: 'partial', qty: +q[1] } : { kind: 'empty' };
   const m = v.match(/^(\d+(?:\.\d+)?)\s*[×x*]\s*(.+)$/i);
   if (m) { qty = parseFloat(m[1]); body = m[2].trim(); }
   if (!body) return { kind: 'partial', qty };
@@ -203,11 +205,29 @@ function parseEntry(raw) {
   if (/^\d+(\.\d+)?$/.test(body)) { const price = parseFloat(body); return price > 0 ? { kind: 'price', price, qty } : { kind: 'empty' }; }
   return { kind: 'text', text: v };
 }
+/* F4 = จำนวน (แบบระบบเดิม): กด F4 พิมพ์จำนวน แล้ว Enter/F8 แล้วสแกน  หรือพิมพ์จำนวนก่อนแล้วกด F4
+   รับแค่เลขไม่เกิน 4 หลัก กันลืมแล้วยิงบาร์โค้ดเข้ามากลายเป็นจำนวน */
+let qtyMode = false;
+const qtyOk = v => /^\d{1,4}(\.\d+)?$/.test(v) && +v > 0;
+function qtyKey() {
+  go('sell'); entry.focus();
+  const v = entry.value.trim();
+  if (qtyOk(v)) { entry.value = v + '×'; qtyMode = false; }
+  else { entry.value = ''; qtyMode = true; }
+  updateEntryLabel();
+}
+function qtyDone() { // จบการใส่จำนวน: "3" -> "3×" รอสแกน/พิมพ์ราคา
+  const v = entry.value.trim();
+  qtyMode = false;
+  if (qtyOk(v)) { entry.value = v + '×'; updateEntryLabel(); return true; }
+  updateEntryLabel(); return false;
+}
 function updateEntryLabel() {
   const p = parseEntry(entry.value), L = $('#entryLabel');
+  if (qtyMode) { L.innerHTML = '<b>จำนวน:</b> พิมพ์ตัวเลข แล้วกด Enter หรือ F8 แล้วสแกน'; return; }
   L.innerHTML = ({
     empty: () => 'สแกนบาร์โค้ด หรือพิมพ์ราคา',
-    partial: () => `${p.qty} ชิ้น × <b>ราคาเท่าไร?</b> พิมพ์ราคา หรือแตะปุ่มราคา`,
+    partial: () => `${p.qty} ชิ้น × <b>สแกนบาร์โค้ด</b> หรือพิมพ์ราคา หรือแตะปุ่มราคา`,
     product: () => `<b>${esc(p.prod.emoji)} ${esc(p.prod.name)}</b> ${p.qty > 1 ? p.qty + ' × ' : ''}${baht(p.prod.price)}`,
     unknown: () => 'บาร์โค้ดนี้ยังไม่มีในระบบ กด Enter เพื่อเพิ่ม',
     price: () => p.qty > 1 ? `${p.qty} ชิ้น × ${baht(p.price)} = <b>${baht(p.qty * p.price)}</b>` : `ราคา <b>${baht(p.price)}</b> กด Enter ใส่ตะกร้า`,
@@ -218,6 +238,8 @@ entry.addEventListener('input', updateEntryLabel);
 $('#entryForm').addEventListener('submit', e => { e.preventDefault(); submitEntry(); });
 
 function submitEntry() {
+  if (qtyMode && qtyOk(entry.value.trim())) { qtyDone(); return focusEntry(); }
+  qtyMode = false;
   const p = parseEntry(entry.value);
   if (p.kind === 'empty' || p.kind === 'partial') return focusEntry();
   if (p.kind === 'product') addToCart(p.prod.id, p.qty);
@@ -459,6 +481,19 @@ $('#heldBtn').onclick = () => {
       S.held.splice(i, 1); S.cart = h.cart; save(); renderCart(); renderGrid(); closeDlg();
     });
     f.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S.held = S.held.filter(h => h.id !== b.dataset.d); save(); renderCart(); closeDlg(); $('#heldBtn').click(); });
+  });
+};
+
+/* ---------- บิลล่าสุด (วันนี้) ดู/พิมพ์ซ้ำ ----------
+   แอดมิน: ทุกบิลของร้านที่เปิดอยู่  ลูกน้อง: เฉพาะบิลที่ขายจากเครื่องนี้ */
+$('#lastBtn').onclick = () => {
+  const list = window.CLOUD?.recent() || [];
+  openDlg(`${head('บิลล่าสุดวันนี้')}<p class="hint">${isAdmin() ? 'ทุกบิลของร้านนี้' : 'บิลที่ขายจากเครื่องนี้'} · แตะ "ดู" เพื่อดูใบเสร็จ/พิมพ์ซ้ำ</p>
+    ${list.length ? `<div class="tbl"><table><thead><tr><th>เลขบิล</th><th>เวลา</th><th>จ่ายด้วย</th><th class="r">ยอด</th><th></th></tr></thead><tbody>${list.map(b => `<tr class="${b.void ? 'voided' : ''}" data-id="${b.id}">
+      <td>${b.no}</td><td>${hm(b.time)}</td><td>${PAY[b.pay.method]}${b.void ? ' <span class="tag void">ยกเลิก</span>' : ''}</td><td class="r">${baht(b.total)}</td>
+      <td class="r"><button type="button" class="btn sm ghost">ดู</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">วันนี้ยังไม่มีบิล</p>'}`, f => {
+    f.querySelector('tbody')?.addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) showBill(list.find(b => b.id === tr.dataset.id)); });
+    f.querySelector('tbody button')?.focus();
   });
 };
 
@@ -815,7 +850,8 @@ function showBill(b) {
     <p class="hint">${new Date(b.time).toLocaleString('th-TH')} · ${PAY[b.pay.method]}${b.pay.customer ? ' · ' + esc(b.pay.customer) : ''}</p>
     <div class="rc-col"><div class="paper">${receiptHtml(b)}</div></div>
     ${b.void ? `<p class="low">ยกเลิกเมื่อ ${new Date(b.void.time).toLocaleString('th-TH')} — เหตุผล: ${esc(b.void.reason)}</p>` : ''}
-    <div class="foot"><button type="button" class="btn ghost" id="rp">🧾 พิมพ์ซ้ำ</button>${b.void ? '' : '<button type="button" class="btn danger" id="vd">ยกเลิกบิล</button>'}</div>`, f => {
+    <div class="foot"><button type="button" class="btn ghost" id="rp">🧾 พิมพ์ซ้ำ</button>${b.void || !isAdmin() ? '' : '<button type="button" class="btn danger" id="vd">ยกเลิกบิล</button>'}</div>
+    ${!b.void && !isAdmin() ? '<p class="hint">คิดเงินผิด? แจ้งแอดมินให้ยกเลิกบิล ' + b.no + '</p>' : ''}`, f => {
     f.querySelector('#rp').onclick = () => printReceipt(b);
     const vd = f.querySelector('#vd');
     if (vd) vd.onclick = () => ownerGate(() => voidBill(b));
@@ -836,6 +872,50 @@ function voidBill(b) {
 }
 $('#exportBills').onclick = () => download(`shopfin-บิล-${$('#repDate').value}.csv`, toCsv([['เลขบิล', 'เวลา', 'สินค้า', 'ส่วนลด', 'ยอดสุทธิ', 'จ่ายด้วย', 'ลูกค้า', 'สถานะ'],
   ...S.bills.filter(b => dayKey(b.time) === $('#repDate').value).map(b => [b.no, new Date(b.time).toLocaleString('th-TH'), b.items.map(i => `${i.name} x${i.qty}`).join('; '), b.disc, b.total, PAY[b.pay.method], b.pay.customer, b.void ? 'ยกเลิก: ' + b.void.reason : 'ปกติ'])]));
+
+/* ---------- สรุปยอดรายเดือน (ทั้งสองร้าน) ---------- */
+$('#repMonth').value = dayKey(Date.now()).slice(0, 7);
+let monthRows = null;
+async function loadMonth(fresh) {
+  const ym = $('#repMonth').value; if (!ym) return;
+  const out = $('#monthOut'), btn = $('#monthLoad');
+  out.innerHTML = '<p class="hint">กำลังโหลด…</p>'; btn.disabled = true;
+  try {
+    const data = await window.CLOUD.month(ym, fresh);
+    const shops = Object.keys(window.CLOUD.shops), names = window.CLOUD.shops;
+    const [y, m] = ym.split('-').map(Number), days = new Date(y, m, 0).getDate();
+    const blank = () => ({ sum: 0, n: 0 });
+    const per = Array.from({ length: days }, () => Object.fromEntries(shops.map(k => [k, blank()])));
+    const tot = Object.fromEntries(shops.map(k => [k, blank()]));
+    for (const k of shops) for (const b of data[k] || []) {
+      if (b.void) continue;
+      const d = new Date(b.time).getDate() - 1;
+      per[d][k].sum += b.total; per[d][k].n++; tot[k].sum += b.total; tot[k].n++;
+    }
+    const all = o => shops.reduce((s, k) => s + o[k].sum, 0), allN = o => shops.reduce((s, k) => s + o[k].n, 0);
+    const today = dayKey(Date.now());
+    monthRows = [['วันที่', ...shops.flatMap(k => [names[k] + ' (บาท)', names[k] + ' (บิล)']), 'รวม (บาท)']];
+    const rowsHtml = per.map((o, i) => {
+      const day = `${ym}-${String(i + 1).padStart(2, '0')}`;
+      if (day > today) return '';
+      monthRows.push([day, ...shops.flatMap(k => [r2(o[k].sum), o[k].n]), r2(all(o))]);
+      return `<tr class="${allN(o) ? '' : 'zero'}"><td>${new Date(y, m - 1, i + 1).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric' })}</td>${shops.map(k => `<td class="r">${o[k].n ? baht(o[k].sum) : '–'}</td>`).join('')}<td class="r"><b>${allN(o) ? baht(all(o)) : '–'}</b></td></tr>`;
+    }).join('');
+    monthRows.push(['รวมทั้งเดือน', ...shops.flatMap(k => [r2(tot[k].sum), tot[k].n]), r2(all(tot))]);
+    out.innerHTML = `<div class="tiles">${shops.map(k => `<div class="tile"><div class="k">${names[k]}</div><div class="v">${baht(tot[k].sum)}</div><div class="hint">${tot[k].n} บิล</div></div>`).join('')}
+        <div class="tile hot"><div class="k">รวมสองร้าน</div><div class="v">${baht(all(tot))}</div><div class="hint">${allN(tot)} บิล</div></div></div>
+      <div class="tbl"><table><thead><tr><th>วันที่</th>${shops.map(k => `<th class="r">${names[k]}</th>`).join('')}<th class="r">รวม</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+      <tfoot><tr><th>รวมทั้งเดือน</th>${shops.map(k => `<th class="r">${baht(tot[k].sum)}</th>`).join('')}<th class="r">${baht(all(tot))}</th></tr></tfoot></table></div>`;
+    $('#monthCsv').hidden = false;
+  } catch (e) {
+    console.error(e); monthRows = null; $('#monthCsv').hidden = true;
+    out.innerHTML = `<p class="err">โหลดยอดไม่ได้ (${esc(e.code || e.message || e)}) ตรวจเน็ตแล้วกด ดูยอด อีกครั้ง</p>`;
+  } finally { btn.disabled = false; }
+}
+$('#monthLoad').onclick = () => loadMonth(true);
+$('#repMonth').onchange = () => { $('#monthOut').innerHTML = ''; $('#monthCsv').hidden = true; };
+$('#monthCsv').onclick = () => monthRows && download(`shopfin-สรุป-${$('#repMonth').value}.csv`, toCsv(monthRows));
 
 /* ---------- ตรวจบิลเบิ้ล ----------
    1) บิลในระบบนี้ (วันที่เลือกในรายงาน)
@@ -1157,8 +1237,12 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---------- คีย์ลัด ---------- */
 const KEYS = [
-  ['F2', 'ไปหน้าขาย และพร้อมสแกน/พิมพ์'],
-  ['F4 หรือ Ctrl+Enter', 'รับเงิน'],
+  ['Ctrl (กดปุ่มเดียวแล้วปล่อย)', 'จบการขาย: เปิดหน้ารับเงิน'],
+  ['F4', 'ใส่จำนวน แล้วกด Enter/F8 แล้วสแกน (หรือพิมพ์ 3 แล้วกด F4)'],
+  ['F8 หรือ F2', 'ไปช่องบาร์โค้ด/พิมพ์ราคา'],
+  ['F9', 'ค้นหาสินค้า'],
+  ['F10', 'บันทึกรายการ (ใส่ตะกร้า)'],
+  ['Ctrl+Enter', 'รับเงิน (อีกวิธี)'],
   ['Enter', 'ใส่ตะกร้า / ยืนยัน'],
   ['Esc', 'ล้างช่องที่พิมพ์ / ปิดหน้าต่าง'],
   ['3x25', '3 ชิ้น ชิ้นละ 25 บาท'],
@@ -1178,9 +1262,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#cart').classList.contains('open') && !dlg.open) { setCartOpen(false); return; }
   if (dlg.open) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-  if (e.key === 'F2') { e.preventDefault(); go('sell'); entry.focus(); return; }
-  if ((e.key === 'F4' || (e.key === 'Enter' && e.ctrlKey)) && view === 'sell') { e.preventDefault(); openPay(); return; }
-  if (e.key === 'Escape' && view === 'sell' && document.activeElement === entry) { entry.value = ''; updateEntryLabel(); return; }
+  if (e.key === 'F2' || e.key === 'F8') { e.preventDefault(); if (qtyMode && view === 'sell') qtyDone(); go('sell'); entry.focus(); return; }
+  if (e.key === 'F4') { e.preventDefault(); qtyKey(); return; }
+  if (e.key === 'F9') { e.preventDefault(); const t = view === 'sell' && !/^[\d.,×x*\s]*$/i.test(entry.value) ? entry.value.trim() : ''; go('sell'); setMode('items'); if (t) { $('#search').value = t; entry.value = ''; updateEntryLabel(); renderGrid(); } $('#search').focus(); $('#search').select(); return; }
+  if (e.key === 'F10' && view === 'sell') { e.preventDefault(); submitEntry(); return; }
+  if (e.key === 'Enter' && e.ctrlKey && view === 'sell') { e.preventDefault(); openPay(); return; }
+  if (e.key === 'Escape' && view === 'sell' && document.activeElement === entry) { entry.value = ''; qtyMode = false; updateEntryLabel(); return; }
   if (view === 'sell' && e.altKey && /^[0-9]$/.test(e.key)) {
     const p = S.settings.quick[e.key === '0' ? 9 : +e.key - 1];
     if (p) { e.preventDefault(); quickAdd(p); } return;
@@ -1196,6 +1283,18 @@ document.addEventListener('keydown', e => {
   if (view === 'sell' && !typing && e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault(); entry.focus(); entry.value += e.key; updateEntryLabel();
   }
+});
+
+// กด Ctrl ปุ่มเดียวแล้วปล่อย = จบการขาย (เปิดหน้ารับเงิน) เหมือนระบบเดิม
+// กด Ctrl คู่กับปุ่มอื่น (Ctrl+C, Ctrl+Shift ฯลฯ) หรือคลิกเมาส์ระหว่างกด จะไม่นับ
+let ctrlSolo = false;
+document.addEventListener('keydown', e => { if (e.key !== 'Control') ctrlSolo = false; else if (!e.repeat) ctrlSolo = !e.shiftKey && !e.altKey && !e.metaKey; }, true);
+document.addEventListener('mousedown', () => { ctrlSolo = false; }, true);
+document.addEventListener('keyup', e => {
+  if (e.key !== 'Control' || !ctrlSolo) return;
+  ctrlSolo = false;
+  if (!ROLE || dlg.open || view !== 'sell') return;
+  openPay();
 });
 
 /* ---------- นาฬิกา ---------- */

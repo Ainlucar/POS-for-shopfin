@@ -135,7 +135,7 @@ input:focus,select:focus{border-color:var(--pink)}
 .cart-body{display:flex;flex-direction:column;flex:1;min-height:0}
 .cart-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px}
 .cart-tools .chip{min-height:44px;padding:4px 10px;font-size:.9rem}
-.cart-tools .chip.danger{border-color:var(--bad-bg);background:var(--bad-bg)}
+.cart-tools .chip.danger{border-color:var(--bad-bg);background:var(--bad-bg);grid-column:1/-1}
 .scrim{display:none}
 .lines{list-style:none;margin:0;padding:0 14px;overflow-y:auto;flex:1;min-height:0}
 .line{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:10px 2px;border-bottom:2px dotted var(--line)}
@@ -459,3 +459,9 @@ body.gated{overflow:hidden}
   .tiles.both{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tiles.both .hot{grid-column:1/-1}
 }
+
+/* สรุปรายเดือน */
+.month h3{margin:0}
+.month .tiles{margin:10px 0}
+.month tr.zero td{color:var(--mute)}
+.month tfoot th{border-top:2px solid var(--line-2);padding-top:8px}

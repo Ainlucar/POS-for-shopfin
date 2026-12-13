@@ -14,8 +14,8 @@
 
   let M, A, F, app, auth, db; // โมดูล app/auth/firestore
   let me = null;               // { uid, role, shop?, user, name }
-  let creating = false;        // กำลังสร้างแอดมินคนแรก (ยังไม่ต้องเช็กสิทธิ์)
   let outbox = [];             // บิลที่ยังส่งไม่ถึง
+  let mine = [];               // บิลที่ขายจากเครื่องนี้วันนี้ (ไว้ให้ลูกน้องดู/พิมพ์ซ้ำ ไม่ต้องอ่านบิลจากคลาวด์)
   const inflight = new Set();
   const subs = new Map();      // key -> unsubscribe
   const base = { products: new Map(), bills: new Map(), shifts: new Map(), debtPays: new Map() }; // สิ่งที่รู้ว่าอยู่บนคลาวด์แล้ว
@@ -37,32 +37,25 @@
 
   /* ---------- หน้า login ---------- */
   const gateEl = $('#gate'), form = $('#loginForm'), msg = $('#gateMsg');
-  let firstMode = false;
   function gate(state, text = '') {
     const on = !!state;
     gateEl.hidden = !on;
     $('header.top').inert = $('main').inert = on;
     document.body.classList.toggle('gated', on);
     if (!on) return;
-    form.hidden = !['login', 'first'].includes(state);
+    form.hidden = state !== 'login';
     $('#pickShop').hidden = state !== 'pick';
     $('#gateActs').hidden = !['noaccess', 'error'].includes(state);
     $('#gateOut').hidden = state === 'error' && !auth?.currentUser;
     $('#gateSpin').hidden = state !== 'load';
-    firstMode = state === 'first';
-    $('#pass2Row').hidden = !firstMode;
-    form.pass.autocomplete = firstMode ? 'new-password' : 'current-password';
-    $('#loginBtn').textContent = firstMode ? 'สร้างบัญชีแอดมิน' : 'เข้าสู่ระบบ';
-    $('#firstBtn').textContent = firstMode ? '← กลับไปหน้าเข้าสู่ระบบ' : 'ใช้ครั้งแรก? สร้างบัญชีแอดมิน';
     msg.className = 'gate-msg' + (['noaccess', 'error'].includes(state) ? ' bad' : '');
     msg.textContent = text || {
       load: 'กำลังเชื่อมต่อ…',
       login: 'เข้าสู่ระบบด้วยบัญชีที่แอดมินให้มา',
-      first: 'สร้างบัญชีแอดมินคนแรก (เจ้าของร้าน) ทำได้ครั้งเดียว หลังจากนั้นแอดมินเป็นคนสร้างบัญชีให้ลูกน้อง',
       pick: 'เลือกร้านที่จะเปิด (เปลี่ยนได้ทีหลังที่แถบด้านบน)',
       noaccess: 'บัญชีนี้ยังไม่มีสิทธิ์ใช้งาน ให้แอดมินเพิ่มสิทธิ์ให้ก่อน'
     }[state] || '';
-    if (state === 'login' || state === 'first') setTimeout(() => (form.user.value ? form.pass : form.user).focus(), 30);
+    if (state === 'login') setTimeout(() => (form.user.value ? form.pass : form.user).focus(), 30);
   }
   const ERR = {
     'auth/invalid-credential': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก', 'auth/wrong-password': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก',
@@ -71,7 +64,6 @@
     'auth/network-request-failed': 'ต่อเน็ตไม่ได้ ตรวจเน็ตแล้วลองใหม่',
     'auth/email-already-in-use': 'ชื่อผู้ใช้นี้มีอยู่แล้ว ใช้ชื่ออื่น',
     'auth/weak-password': 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว',
-    'shopfin/owner-exists': 'ระบบมีแอดมินแล้ว ให้แอดมินสร้างบัญชีให้ในหน้า ตั้งค่า',
     'permission-denied': 'ไม่มีสิทธิ์ทำรายการนี้',
     'unavailable': 'ต่อเน็ตไม่ได้ ตรวจเน็ตแล้วลองใหม่'
   };
@@ -87,39 +79,16 @@
     const u = checkUser(form.user); if (!u) return;
     const p = form.pass.value;
     if (!p) return fieldErr(form.pass, 'ใส่รหัสผ่าน');
-    if (firstMode) {
-      if (p.length < 6) return fieldErr(form.pass, 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว');
-      if (p !== form.pass2.value) return fieldErr(form.pass2, 'รหัสผ่านสองช่องไม่ตรงกัน');
-    }
-    const btn = $('#loginBtn'); btn.disabled = true; msg.textContent = firstMode ? 'กำลังสร้างบัญชี…' : 'กำลังเข้าสู่ระบบ…'; msg.className = 'gate-msg';
+    const btn = $('#loginBtn'); btn.disabled = true; msg.textContent = 'กำลังเข้าสู่ระบบ…'; msg.className = 'gate-msg';
     try {
-      if (firstMode) await firstAdmin(u, p); else await A.signInWithEmailAndPassword(auth, email(u), p);
-      form.pass.value = form.pass2.value = '';
+      await A.signInWithEmailAndPassword(auth, email(u), p);
+      form.pass.value = '';
     } catch (err) { msg.textContent = errText(err); msg.className = 'gate-msg bad'; form.pass.focus(); }
     finally { btn.disabled = false; }
   };
-  $('#firstBtn').onclick = () => gate(firstMode ? 'login' : 'first');
   $('#pickShop').addEventListener('click', e => { const b = e.target.closest('[data-shop]'); if (b) openShop(b.dataset.shop); });
   $('#gateRetry').onclick = () => location.reload();
   $('#gateOut').onclick = () => A.signOut(auth);
-
-  async function firstAdmin(u, p) {
-    creating = true;
-    try {
-      const c = await A.createUserWithEmailAndPassword(auth, email(u), p);
-      try {
-        const b = F.writeBatch(db);
-        b.set(F.doc(db, 'users', c.user.uid), { role: 'admin', user: u, name: u });
-        b.set(F.doc(db, 'meta', 'owner'), { uid: c.user.uid, time: Date.now() });
-        await b.commit();
-      } catch (e) {
-        await c.user.delete().catch(() => A.signOut(auth));
-        throw e.code === 'permission-denied' ? Object.assign(new Error('owner'), { code: 'shopfin/owner-exists' }) : e;
-      }
-      creating = false;
-      await onUser(c.user);
-    } finally { creating = false; }
-  }
 
   /* ---------- เริ่มระบบ ---------- */
   async function init() {
@@ -129,14 +98,18 @@
     } catch { return gate('error', 'โหลดระบบไม่ได้ ตรวจเน็ตแล้วกด ลองใหม่'); }
     app = M.initializeApp(window.FIREBASE_CONFIG);
     auth = A.getAuth(app);
-    db = F.initializeFirestore(app, { ignoreUndefinedProperties: true });
+    // เก็บของที่รอส่ง (เช่น ตัดสต็อก) ลงเครื่อง ปิด/รีโหลดหน้าตอนเน็ตหลุดก็ไม่หาย
+    // เครื่องที่ใช้ IndexedDB ไม่ได้ จะใช้แบบเก็บใน memory แทน
+    let cache;
+    try { cache = F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }); } catch { cache = undefined; }
+    db = F.initializeFirestore(app, { ignoreUndefinedProperties: true, ...(cache && { localCache: cache }) });
     if (EMU) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
-    A.onAuthStateChanged(auth, u => { if (!creating) onUser(u); });
+    A.onAuthStateChanged(auth, onUser);
   }
 
   async function onUser(u) {
     stopAll();
-    if (!u) { me = null; ROLE = null; SHOP = null; S = blankData(); outbox = []; paintRole(); return gate('login'); }
+    if (!u) { me = null; ROLE = null; SHOP = null; S = blankData(); outbox = []; mine = []; paintRole(); return gate('login'); }
     gate('load', 'กำลังตรวจสิทธิ์…');
     const ck = 'shopfin-me:' + u.uid;
     let prof = null;
@@ -160,7 +133,7 @@
   const lkey = () => `shopfin-cloud:${me.uid}:${SHOP}`;
   function persist() {
     if (!me || !SHOP) return;
-    try { localStorage.setItem(lkey(), JSON.stringify({ cart: S.cart, held: S.held, seq: S.seq, outbox, products: S.products, settings: S.settings })); } catch { /* เต็ม */ }
+    try { localStorage.setItem(lkey(), JSON.stringify({ cart: S.cart, held: S.held, seq: S.seq, outbox, mine, products: S.products, settings: S.settings })); } catch { /* เต็ม */ }
   }
   function stopAll() {
     subs.forEach(f => f()); subs.clear(); billSrc.clear(); side.clear();
@@ -178,6 +151,7 @@
     if (L.cart) S.cart = L.cart;
     S.held = L.held || []; S.seq = L.seq || 0;
     outbox = L.outbox || [];
+    mine = (L.mine || []).filter(b => dayKey(b.time) === dayKey(Date.now()));
     S.bills = [...outbox];
     base.products = new Map(S.products.map(p => [p.id, stable(p)]));
     base.bills = new Map(); base.shifts = new Map(); base.debtPays = new Map();
@@ -330,7 +304,11 @@
     for (const b of S.bills) {
       const old = base.bills.get(b.id);
       if (!old) {
-        if (!outbox.some(x => x.id === b.id)) { b.shop = SHOP; b.by = me.uid; outbox.push(b); }
+        if (!outbox.some(x => x.id === b.id)) {
+          b.shop = SHOP; b.by = me.uid; outbox.push(b);
+          const today = dayKey(Date.now());
+          mine = [...mine.filter(x => dayKey(x.time) === today), plain(b)].slice(-50);
+        }
         continue;
       }
       const j = stable(b);
@@ -405,10 +383,22 @@
     const n = outbox.length;
     openDlg(`${head('ออกจากระบบ')}<p class="hint">${n ? `ยังมี ${n} บิลที่รอส่ง บิลเก็บไว้ในเครื่องนี้ จะส่งต่อเมื่อเข้าสู่ระบบด้วยบัญชีเดิมบนเครื่องนี้` : 'ออกแล้วต้องใส่ชื่อผู้ใช้และรหัสผ่านใหม่'}</p>
       <div class="foot"><button type="button" class="btn" id="outOk" data-primary>ออกจากระบบ</button></div>`, f => {
-      f.querySelector('#outOk').onclick = () => { closeDlg(); A.signOut(auth); };
+      f.querySelector('#outOk').onclick = async () => { closeDlg(); await logout(); };
       f.querySelector('#outOk').focus();
     });
   };
+
+  // แอดมินออกจากระบบ: ลบข้อมูลร้านที่ Firebase จำไว้ในเครื่อง (มีบิล/ยอดขาย) ลูกน้องที่ใช้เครื่องต่อจะได้ไม่เห็น
+  // ถ้ายังมีของรอส่ง (เน็ตหลุด) จะไม่ลบ กันของหาย ไว้ลบตอนออกครั้งหน้า
+  async function logout() {
+    const wasAdmin = admin();
+    let synced = true;
+    if (wasAdmin) synced = await withTimeout(F.waitForPendingWrites(db), 5000).then(() => true, () => false);
+    await A.signOut(auth);
+    if (!wasAdmin || !synced) return;
+    try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { console.warn('ล้างข้อมูลในเครื่องไม่ได้', e); }
+    location.reload();
+  }
 
   /* ---------- บัญชีผู้ใช้ (แอดมิน) ---------- */
   let ownerUid = null;
@@ -488,6 +478,29 @@
     return { products: (d.products || []).length, bills: (d.bills || []).length };
   }
 
-  window.CLOUD = { save, needDay, totals, renderUsers, exportData, importData, shops: SHOPS, get shopName() { return SHOPS[SHOP] || ''; }, get tag() { return me ? me.uid.slice(0, 2).toUpperCase() : ''; } };
+  // บิลล่าสุดวันนี้: แอดมินเห็นทั้งร้าน ลูกน้องเห็นแค่บิลที่ขายจากเครื่องตัวเอง
+  function recent() {
+    const today = dayKey(Date.now());
+    const list = admin() ? S.bills : mine;
+    return list.filter(b => dayKey(b.time) === today).sort((a, b) => b.time - a.time).slice(0, 30);
+  }
+
+  // บิลทั้งเดือนของทั้งสองร้าน (อ่านครั้งเดียว ไม่ฟังต่อเนื่อง) เก็บไว้ในหน่วยความจำ กดโหลดใหม่ได้
+  const monthCache = new Map();
+  async function month(ym, fresh = false) {
+    if (!admin()) return null;
+    if (!fresh && monthCache.has(ym)) return monthCache.get(ym);
+    const [y, m] = ym.split('-').map(Number);
+    const t0 = new Date(y, m - 1, 1).getTime(), t1 = new Date(y, m, 1).getTime();
+    const out = {};
+    await Promise.all(Object.keys(SHOPS).map(async sh => {
+      out[sh] = rows(await F.getDocs(F.query(scol(sh, 'bills'), F.where('time', '>=', t0), F.where('time', '<', t1))));
+    }));
+    for (const b of outbox) if (b.time >= t0 && b.time < t1 && out[b.shop] && !out[b.shop].some(x => x.id === b.id)) out[b.shop].push(b); // ยังไม่ได้ส่ง
+    monthCache.set(ym, out);
+    return out;
+  }
+
+  window.CLOUD = { save, recent, month, needDay, totals, renderUsers, exportData, importData, shops: SHOPS, get shopName() { return SHOPS[SHOP] || ''; }, get tag() { return me ? me.uid.slice(0, 2).toUpperCase() : ''; } };
   init();
 })();

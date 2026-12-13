@@ -23,9 +23,7 @@
     <form id="loginForm" class="form" hidden novalidate>
       <label>ชื่อผู้ใช้<input name="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
       <label>รหัสผ่าน<input name="pass" type="password" autocomplete="current-password"></label>
-      <label id="pass2Row" hidden>ใส่รหัสผ่านอีกครั้ง<input name="pass2" type="password" autocomplete="new-password"></label>
       <button class="btn" id="loginBtn">เข้าสู่ระบบ</button>
-      <button type="button" class="link" id="firstBtn">ใช้ครั้งแรก? สร้างบัญชีแอดมิน</button>
     </form>
     <div class="pick" id="pickShop" hidden>
       <button type="button" class="btn" data-shop="tsh">🏠 ทุ่งสองห้อง</button>
@@ -118,6 +116,7 @@
           <button class="chip" id="holdBtn">⏸ พักบิล</button>
           <button class="chip" id="heldBtn">📋 บิลที่พัก <b id="heldCount">0</b></button>
           <button class="chip" id="discBtn">🏷 ส่วนลด</button>
+          <button class="chip" id="lastBtn">🧾 บิลล่าสุด</button>
           <button class="chip danger" id="clearBtn">🗑 ล้าง</button>
         </div>
         <ul class="lines" id="lines"></ul>
@@ -130,7 +129,7 @@
           <div class="row disc" id="discRow" hidden><span>ส่วนลด</span><span id="discShow"></span></div>
           <div class="row total"><span>ยอดชำระ</span><span id="total">฿0</span></div>
         </div>
-        <button class="pay-btn" id="payBtn" disabled>รับเงิน <small class="kbd">F4</small></button>
+        <button class="pay-btn" id="payBtn" disabled>รับเงิน <small class="kbd">Ctrl</small></button>
       </div>
     </aside>
   </section>
@@ -171,6 +170,15 @@
     <div class="card">
       <h3>บิลทั้งหมด</h3>
       <div class="tbl"><table><thead><tr><th>เลขบิล</th><th>เวลา</th><th>รายการ</th><th>จ่ายด้วย</th><th class="r">ยอด</th><th></th></tr></thead><tbody id="billRows"></tbody></table></div>
+    </div>
+
+    <!-- สรุปรายเดือน: โหลดเมื่อกดเท่านั้น (ประหยัดโควตาอ่านของ Firebase) -->
+    <div class="card month">
+      <div class="page-head"><h3>สรุปยอดรายเดือน</h3>
+        <div class="actions"><input type="month" id="repMonth" aria-label="เดือน"><button type="button" class="btn sm" id="monthLoad">ดูยอด</button><button type="button" class="btn sm ghost" id="monthCsv" hidden>📤 CSV</button></div>
+      </div>
+      <p class="hint">ยอดของแต่ละร้านรวมทุกบัญชีในร้านนั้น (แอดมินและลูกน้อง) ไม่นับบิลที่ยกเลิก</p>
+      <div id="monthOut"></div>
     </div>
 
     <!-- ตรวจบิลเบิ้ล: พับไว้ เปิดเมื่อต้องการ -->

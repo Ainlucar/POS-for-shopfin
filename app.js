@@ -589,7 +589,7 @@ function checkout(method, received, customer) {
   const disc = discAmount(sub), total = Math.max(0, r2(sub - disc));
   S.seq += 1;
   const bill = {
-    id: uid(), no: (SHOP === 'dmk' ? 'D' : 'T') + dayKey(Date.now()).replace(/-/g, '').slice(2) + '-' + (window.CLOUD?.tag || '') + '-' + String(S.seq).padStart(4, '0'), time: Date.now(), // เลขบิล: สาขา+วันที่-รหัสบัญชี 2 ตัว (กันเลขซ้ำระหว่างเครื่อง)-ลำดับ
+    id: uid(), no: (SHOP === 'dmk' ? 'D' : 'T') + dayKey(Date.now()).replace(/-/g, '').slice(2) + '-' + (window.CLOUD?.tag || '') + '-' + String(S.seq).padStart(4, '0'), time: Date.now(), // เลขบิล: สาขา+วันที่-รหัสบัญชี 2 ตัว+รหัสเครื่อง 2 ตัว (กันเลขซ้ำระหว่างเครื่อง)-ลำดับ
     items, sub, disc, total,
     pay: { method, received: r2(received), change: method === 'cash' ? r2(received - total) : 0, customer: method === 'debt' ? customer : '' },
     void: null

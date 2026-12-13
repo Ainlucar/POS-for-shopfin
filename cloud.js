@@ -501,6 +501,19 @@
     return out;
   }
 
-  window.CLOUD = { save, recent, month, needDay, totals, renderUsers, exportData, importData, shops: SHOPS, get shopName() { return SHOPS[SHOP] || ''; }, get tag() { return me ? me.uid.slice(0, 2).toUpperCase() : ''; } };
+  // รหัสเครื่อง 2 ตัว (สุ่มครั้งแรกแล้วจำไว้) ใส่ในเลขบิล
+  // login เครื่องใหม่หรือล้างข้อมูลเบราว์เซอร์ ลำดับบิลจะเริ่ม 0001 ใหม่ แต่ได้รหัสเครื่องใหม่ เลขบิลจึงไม่ซ้ำของเดิม
+  function deviceTag() {
+    let t = localStorage.getItem('shopfin-device');
+    if (!/^[A-Z0-9]{2}$/.test(t || '')) {
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // ไม่มี I O 0 1 กันอ่านสับสน
+      const r = crypto.getRandomValues(new Uint8Array(2));
+      t = A[r[0] % A.length] + A[r[1] % A.length];
+      try { localStorage.setItem('shopfin-device', t); } catch { /* เต็ม */ }
+    }
+    return t;
+  }
+
+  window.CLOUD = { save, recent, month, needDay, totals, renderUsers, exportData, importData, shops: SHOPS, get shopName() { return SHOPS[SHOP] || ''; }, get tag() { return me ? me.uid.slice(0, 2).toUpperCase() + deviceTag() : ''; } };
   init();
 })();

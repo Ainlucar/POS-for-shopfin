@@ -11,7 +11,32 @@
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="gated">
+
+<!-- ========== เข้าสู่ระบบ (ปิดทุกอย่างไว้จนกว่าจะรู้สิทธิ์) ========== -->
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
+  <div class="gate-card">
+    <div class="gate-logo" aria-hidden="true"></div>
+    <h1 id="gateT">Shopfin POS</h1>
+    <p class="gate-msg" id="gateMsg" role="status" aria-live="polite">กำลังเชื่อมต่อ…</p>
+    <div class="spin" id="gateSpin" aria-hidden="true"></div>
+    <form id="loginForm" class="form" hidden novalidate>
+      <label>ชื่อผู้ใช้<input name="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <label>รหัสผ่าน<input name="pass" type="password" autocomplete="current-password"></label>
+      <label id="pass2Row" hidden>ใส่รหัสผ่านอีกครั้ง<input name="pass2" type="password" autocomplete="new-password"></label>
+      <button class="btn" id="loginBtn">เข้าสู่ระบบ</button>
+      <button type="button" class="link" id="firstBtn">ใช้ครั้งแรก? สร้างบัญชีแอดมิน</button>
+    </form>
+    <div class="pick" id="pickShop" hidden>
+      <button type="button" class="btn" data-shop="tsh">🏠 ทุ่งสองห้อง</button>
+      <button type="button" class="btn" data-shop="dmk">🏠 ดอนเมือง</button>
+    </div>
+    <div class="actions" id="gateActs" hidden>
+      <button type="button" class="btn ghost" id="gateRetry">ลองใหม่</button>
+      <button type="button" class="btn ghost" id="gateOut">ออกจากระบบ</button>
+    </div>
+  </div>
+</div>
 
 <header class="top">
   <div class="bar">
@@ -20,10 +45,16 @@
     <nav class="tabs" aria-label="เมนู">
       <button class="tab on" data-view="sell"><span aria-hidden="true">🛒</span> ขาย</button>
       <button class="tab" data-view="products"><span aria-hidden="true">📦</span> สินค้า</button>
-      <button class="tab" data-view="report" data-lock><span aria-hidden="true">📊</span> รายงาน</button>
+      <button class="tab" data-view="report"><span aria-hidden="true">📊</span> รายงาน</button>
       <button class="tab" data-view="debt"><span aria-hidden="true">📒</span> ค้างจ่าย <b class="pill" id="debtCount" hidden></b></button>
-      <button class="tab" data-view="settings" data-lock><span aria-hidden="true">⚙️</span> ตั้งค่า</button>
+      <button class="tab" data-view="settings"><span aria-hidden="true">⚙️</span> ตั้งค่า</button>
     </nav>
+    <div class="acct" id="acct" hidden>
+      <select id="shopSel" aria-label="ร้านที่เปิดอยู่"></select>
+      <span class="acct-n" id="acctName"></span>
+      <span class="net" id="net" role="status"></span>
+      <button type="button" class="chip sm" id="logoutBtn">ออก</button>
+    </div>
   </div>
 </header>
 
@@ -130,6 +161,7 @@
         <button class="btn" id="shiftBtn">เปิดกะ</button>
       </div>
     </div>
+    <div class="tiles both" id="both" aria-label="ยอดขายทั้งสองร้าน"></div>
     <div class="shift" id="shiftBox"></div>
     <div class="tiles" id="tiles"></div>
     <div class="two">
@@ -171,10 +203,6 @@
       <label>พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก)<input name="promptpay" inputmode="numeric" placeholder="เช่น 0812345678"></label>
       <label>ปุ่มราคาด่วน (คั่นด้วยจุลภาค)<input name="quick" inputmode="decimal" placeholder="20, 25, 29, 39"></label>
       <label>ถามก่อนใส่ตะกร้า เมื่อคีย์ราคาเกิน (บาท, ใส่ 0 = ไม่ถาม)<input name="maxPrice" inputmode="numeric" placeholder="300"></label>
-      <h3 class="sec">🔒 เจ้าของร้าน</h3>
-      <label><span id="pinLabel">PIN เจ้าของร้าน (ตัวเลข 4–8 หลัก)</span><input name="pin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="ว่างไว้ = ไม่เปลี่ยน"></label>
-      <label class="check" id="noPinRow"><input type="checkbox" name="noPin"> เลิกใช้ PIN (ทุกคนเปิดรายงานและตั้งค่าได้)</label>
-      <p class="hint">เมื่อตั้ง PIN แล้ว หน้ารายงาน ตั้งค่า และการยกเลิกบิล ต้องใส่ PIN ก่อน กลับไปหน้าขายเมื่อไรจะล็อกเองอัตโนมัติ</p>
       <h3 class="sec">🧾 ใบเสร็จ</h3>
       <label>หัวใบเสร็จ (ที่อยู่ เบอร์โทร เลขผู้เสียภาษี ฯลฯ บรรทัดละเรื่อง)<textarea name="rcHead" rows="3" placeholder="123 ตลาดนัด ซอย 5&#10;โทร 081-234-5678"></textarea></label>
       <label>ท้ายใบเสร็จ<textarea name="footer" rows="2" placeholder="ขอบคุณที่อุดหนุนค่ะ"></textarea></label>
@@ -190,13 +218,31 @@
       <p class="hint">แก้ช่องทางซ้าย ตัวอย่างเปลี่ยนตามทันที กด “บันทึก” เพื่อใช้จริง</p>
     </div>
     </div>
+    <div class="card form" id="usersCard">
+      <h3>👥 บัญชีผู้ใช้</h3>
+      <p class="hint">แอดมิน: เห็นทุกอย่างทั้งสองร้าน · ลูกน้อง: เห็นแค่หน้าขายของร้านตัวเอง ไม่เห็นยอดขาย รายงาน สินค้า ค้างจ่าย หรือการตั้งค่า</p>
+      <div id="userList"></div>
+      <form class="user-form" id="userForm" novalidate>
+        <h4>เพิ่มบัญชี</h4>
+        <div class="row2">
+          <label>ชื่อผู้ใช้ (ภาษาอังกฤษ/ตัวเลข)<input name="user" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="เช่น staff1"></label>
+          <label>รหัสผ่าน (อย่างน้อย 6 ตัว)<input name="pass" type="password" autocomplete="new-password"></label>
+        </div>
+        <div class="row2">
+          <label>สิทธิ์<select name="role"><option value="staff">ลูกน้อง (ขายอย่างเดียว)</option><option value="admin">แอดมิน (ทุกอย่าง)</option></select></label>
+          <label>ร้าน<select name="shop"><option value="tsh">ทุ่งสองห้อง</option><option value="dmk">ดอนเมือง</option></select></label>
+        </div>
+        <button class="btn">+ สร้างบัญชี</button>
+        <p class="hint">ลืมรหัสผ่าน: ลบสิทธิ์บัญชีเดิม แล้วสร้างบัญชีชื่อใหม่ให้</p>
+      </form>
+    </div>
     <div class="card form">
-      <h3>ข้อมูล</h3>
-      <p class="hint">ข้อมูลทั้งหมดเก็บในเบราว์เซอร์ของเครื่องนี้ ไม่ได้ส่งไปไหน ใช้ได้แม้ไม่มีเน็ต ควรกดสำรองเก็บไว้เป็นระยะ</p>
+      <h3>ข้อมูลร้าน<span id="dataShop"></span></h3>
+      <p class="hint">ข้อมูลเก็บบนคลาวด์ (Firebase) เปิดดูจากมือถือได้ · บิลที่ขายตอนเน็ตหลุดจะรอในเครื่องนั้น แล้วส่งเองเมื่อมีเน็ต</p>
       <div class="actions">
-        <button class="btn ghost" id="backupBtn">💾 สำรองข้อมูล</button>
-        <label class="btn ghost">♻️ กู้คืนจากไฟล์<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
-        <button class="btn danger" id="resetBtn">ล้างทั้งหมด แล้วใส่ข้อมูลตัวอย่าง</button>
+        <button class="btn ghost" id="backupBtn">💾 สำรองข้อมูลร้านนี้</button>
+        <label class="btn ghost">♻️ นำเข้าจากไฟล์สำรอง<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+        <button class="btn ghost" id="migrateBtn" hidden>📦 ย้ายข้อมูลเดิมในเครื่องนี้ขึ้นร้านนี้</button>
       </div>
     </div>
   </section>
@@ -209,5 +255,7 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="app.js"></script>
+<script src="firebase-config.js"></script>
+<script src="cloud.js"></script>
 </body>
 </html>

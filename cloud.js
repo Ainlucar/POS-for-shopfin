@@ -1,0 +1,493 @@
+/* Shopfin POS — ต่อ Firebase: login, สิทธิ์แอดมิน/ลูกน้อง, ข้อมูล 2 สาขา
+   - login ด้วยชื่อผู้ใช้ + รหัสผ่าน (Firebase ใช้อีเมล เลยต่อท้ายชื่อด้วยโดเมนของโปรเจกต์ ไม่มีการส่งเมลจริง)
+   - users/{uid}: role 'admin' = เห็นทุกอย่างทั้งสองสาขา | 'staff' = หน้าขายของสาขาตัวเองอย่างเดียว
+   - ข้อมูลแต่ละสาขาอยู่ใต้ shops/{tsh|dmk}  กฎสิทธิ์จริงอยู่ใน firestore.rules
+   - บิลใหม่เข้า "กล่องรอส่ง" ในเครื่องก่อน ส่งถึงแล้วค่อยเอาออก เน็ตหลุดก็ขายต่อได้
+   - เครื่องลูกน้องไม่โหลดยอดขาย และไม่เก็บบิลที่ส่งแล้วไว้ในเครื่อง */
+(() => {
+  const SHOPS = { tsh: 'ทุ่งสองห้อง', dmk: 'ดอนเมือง' };
+  const CDN = 'https://www.gstatic.com/firebasejs/13.5.0/';
+  const MAIL = '@pos-for-shopfin.firebaseapp.com';
+  // ทดสอบในเครื่อง: เปิด http://localhost:8765/?emu แล้วจะต่อ Firebase Emulator แทนของจริง
+  const EMU = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).has('emu');
+  const DAY = 864e5;
+
+  let M, A, F, app, auth, db; // โมดูล app/auth/firestore
+  let me = null;               // { uid, role, shop?, user, name }
+  let creating = false;        // กำลังสร้างแอดมินคนแรก (ยังไม่ต้องเช็กสิทธิ์)
+  let outbox = [];             // บิลที่ยังส่งไม่ถึง
+  const inflight = new Set();
+  const subs = new Map();      // key -> unsubscribe
+  const base = { products: new Map(), bills: new Map(), shifts: new Map(), debtPays: new Map() }; // สิ่งที่รู้ว่าอยู่บนคลาวด์แล้ว
+  let baseSettings = '';
+  const billSrc = new Map();   // บิลร้านที่เปิดอยู่ แยกตามที่มา: 'recent' | 'debt' | 'day:YYYY-MM-DD'
+  const side = new Map();      // บิลวันหนึ่งของอีกร้าน (ไว้รวมยอดสองร้าน) 'shop:day' -> Map
+
+  const admin = () => me?.role === 'admin';
+  const email = u => u + MAIL;
+  const okUser = u => /^[a-z0-9][a-z0-9._-]{2,19}$/.test(u);
+  // แปลงเป็นข้อความแบบเรียงชื่อช่อง ไว้เทียบว่าของเปลี่ยนไหม
+  const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
+    ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
+  const plain = x => JSON.parse(JSON.stringify(x));
+  const startOf = day => new Date(day + 'T00:00').getTime();
+  const sdoc = (...p) => F.doc(db, 'shops', SHOP, ...p);
+  const scol = (shop, name) => F.collection(db, 'shops', shop, name);
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { code: 'unavailable' })), ms))]);
+
+  /* ---------- หน้า login ---------- */
+  const gateEl = $('#gate'), form = $('#loginForm'), msg = $('#gateMsg');
+  let firstMode = false;
+  function gate(state, text = '') {
+    const on = !!state;
+    gateEl.hidden = !on;
+    $('header.top').inert = $('main').inert = on;
+    document.body.classList.toggle('gated', on);
+    if (!on) return;
+    form.hidden = !['login', 'first'].includes(state);
+    $('#pickShop').hidden = state !== 'pick';
+    $('#gateActs').hidden = !['noaccess', 'error'].includes(state);
+    $('#gateOut').hidden = state === 'error' && !auth?.currentUser;
+    $('#gateSpin').hidden = state !== 'load';
+    firstMode = state === 'first';
+    $('#pass2Row').hidden = !firstMode;
+    form.pass.autocomplete = firstMode ? 'new-password' : 'current-password';
+    $('#loginBtn').textContent = firstMode ? 'สร้างบัญชีแอดมิน' : 'เข้าสู่ระบบ';
+    $('#firstBtn').textContent = firstMode ? '← กลับไปหน้าเข้าสู่ระบบ' : 'ใช้ครั้งแรก? สร้างบัญชีแอดมิน';
+    msg.className = 'gate-msg' + (['noaccess', 'error'].includes(state) ? ' bad' : '');
+    msg.textContent = text || {
+      load: 'กำลังเชื่อมต่อ…',
+      login: 'เข้าสู่ระบบด้วยบัญชีที่แอดมินให้มา',
+      first: 'สร้างบัญชีแอดมินคนแรก (เจ้าของร้าน) ทำได้ครั้งเดียว หลังจากนั้นแอดมินเป็นคนสร้างบัญชีให้ลูกน้อง',
+      pick: 'เลือกร้านที่จะเปิด (เปลี่ยนได้ทีหลังที่แถบด้านบน)',
+      noaccess: 'บัญชีนี้ยังไม่มีสิทธิ์ใช้งาน ให้แอดมินเพิ่มสิทธิ์ให้ก่อน'
+    }[state] || '';
+    if (state === 'login' || state === 'first') setTimeout(() => (form.user.value ? form.pass : form.user).focus(), 30);
+  }
+  const ERR = {
+    'auth/invalid-credential': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก', 'auth/wrong-password': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก',
+    'auth/user-not-found': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก', 'auth/invalid-email': 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูก',
+    'auth/too-many-requests': 'ลองผิดหลายครั้งเกินไป รอสักครู่แล้วลองใหม่',
+    'auth/network-request-failed': 'ต่อเน็ตไม่ได้ ตรวจเน็ตแล้วลองใหม่',
+    'auth/email-already-in-use': 'ชื่อผู้ใช้นี้มีอยู่แล้ว ใช้ชื่ออื่น',
+    'auth/weak-password': 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว',
+    'shopfin/owner-exists': 'ระบบมีแอดมินแล้ว ให้แอดมินสร้างบัญชีให้ในหน้า ตั้งค่า',
+    'permission-denied': 'ไม่มีสิทธิ์ทำรายการนี้',
+    'unavailable': 'ต่อเน็ตไม่ได้ ตรวจเน็ตแล้วลองใหม่'
+  };
+  const errText = e => ERR[e?.code] || 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง (' + (e?.code || e?.message || e) + ')';
+  const checkUser = inp => {
+    const u = inp.value.trim().toLowerCase();
+    if (!okUser(u)) { fieldErr(inp, 'ชื่อผู้ใช้: a–z ตัวเลข . _ - ยาว 3–20 ตัว (ภาษาอังกฤษ)'); return ''; }
+    return u;
+  };
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const u = checkUser(form.user); if (!u) return;
+    const p = form.pass.value;
+    if (!p) return fieldErr(form.pass, 'ใส่รหัสผ่าน');
+    if (firstMode) {
+      if (p.length < 6) return fieldErr(form.pass, 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว');
+      if (p !== form.pass2.value) return fieldErr(form.pass2, 'รหัสผ่านสองช่องไม่ตรงกัน');
+    }
+    const btn = $('#loginBtn'); btn.disabled = true; msg.textContent = firstMode ? 'กำลังสร้างบัญชี…' : 'กำลังเข้าสู่ระบบ…'; msg.className = 'gate-msg';
+    try {
+      if (firstMode) await firstAdmin(u, p); else await A.signInWithEmailAndPassword(auth, email(u), p);
+      form.pass.value = form.pass2.value = '';
+    } catch (err) { msg.textContent = errText(err); msg.className = 'gate-msg bad'; form.pass.focus(); }
+    finally { btn.disabled = false; }
+  };
+  $('#firstBtn').onclick = () => gate(firstMode ? 'login' : 'first');
+  $('#pickShop').addEventListener('click', e => { const b = e.target.closest('[data-shop]'); if (b) openShop(b.dataset.shop); });
+  $('#gateRetry').onclick = () => location.reload();
+  $('#gateOut').onclick = () => A.signOut(auth);
+
+  async function firstAdmin(u, p) {
+    creating = true;
+    try {
+      const c = await A.createUserWithEmailAndPassword(auth, email(u), p);
+      try {
+        const b = F.writeBatch(db);
+        b.set(F.doc(db, 'users', c.user.uid), { role: 'admin', user: u, name: u });
+        b.set(F.doc(db, 'meta', 'owner'), { uid: c.user.uid, time: Date.now() });
+        await b.commit();
+      } catch (e) {
+        await c.user.delete().catch(() => A.signOut(auth));
+        throw e.code === 'permission-denied' ? Object.assign(new Error('owner'), { code: 'shopfin/owner-exists' }) : e;
+      }
+      creating = false;
+      await onUser(c.user);
+    } finally { creating = false; }
+  }
+
+  /* ---------- เริ่มระบบ ---------- */
+  async function init() {
+    gate('load');
+    try {
+      [M, A, F] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(CDN + `firebase-${n}.js`)));
+    } catch { return gate('error', 'โหลดระบบไม่ได้ ตรวจเน็ตแล้วกด ลองใหม่'); }
+    app = M.initializeApp(window.FIREBASE_CONFIG);
+    auth = A.getAuth(app);
+    db = F.initializeFirestore(app, { ignoreUndefinedProperties: true });
+    if (EMU) { A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8080); }
+    A.onAuthStateChanged(auth, u => { if (!creating) onUser(u); });
+  }
+
+  async function onUser(u) {
+    stopAll();
+    if (!u) { me = null; ROLE = null; SHOP = null; S = blankData(); outbox = []; paintRole(); return gate('login'); }
+    gate('load', 'กำลังตรวจสิทธิ์…');
+    const ck = 'shopfin-me:' + u.uid;
+    let prof = null;
+    try {
+      if (!navigator.onLine) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+      const s = await withTimeout(F.getDoc(F.doc(db, 'users', u.uid)), 8000);
+      prof = s.exists() ? s.data() : null;
+      if (prof) localStorage.setItem(ck, JSON.stringify(prof)); else localStorage.removeItem(ck);
+    } catch (e) {
+      prof = JSON.parse(localStorage.getItem(ck) || 'null'); // ไม่มีเน็ต: ใช้สิทธิ์ที่จำไว้ครั้งก่อน
+      if (!prof) return gate('error', errText(e));
+    }
+    if (!prof) return gate('noaccess');
+    me = { uid: u.uid, ...prof }; ROLE = prof.role;
+    const shop = prof.role === 'staff' ? prof.shop : localStorage.getItem('shopfin-shop');
+    if (!SHOPS[shop]) return gate('pick');
+    openShop(shop);
+  }
+
+  /* ---------- เปิดร้าน ---------- */
+  const lkey = () => `shopfin-cloud:${me.uid}:${SHOP}`;
+  function persist() {
+    if (!me || !SHOP) return;
+    try { localStorage.setItem(lkey(), JSON.stringify({ cart: S.cart, held: S.held, seq: S.seq, outbox, products: S.products, settings: S.settings })); } catch { /* เต็ม */ }
+  }
+  function stopAll() {
+    subs.forEach(f => f()); subs.clear(); billSrc.clear(); side.clear();
+  }
+  function openShop(shop) {
+    if (setDirty) markDirty(false);
+    stopAll();
+    SHOP = shop;
+    if (admin()) localStorage.setItem('shopfin-shop', shop);
+    let L = {};
+    try { L = JSON.parse(localStorage.getItem(lkey())) || {}; } catch { L = {}; }
+    S = blankData();
+    S.settings = { ...S.settings, shop: 'Shopfin ' + SHOPS[shop], ...(L.settings || {}) };
+    S.products = L.products || [];
+    if (L.cart) S.cart = L.cart;
+    S.held = L.held || []; S.seq = L.seq || 0;
+    outbox = L.outbox || [];
+    S.bills = [...outbox];
+    base.products = new Map(S.products.map(p => [p.id, stable(p)]));
+    base.bills = new Map(); base.shifts = new Map(); base.debtPays = new Map();
+    baseSettings = stable(S.settings);
+    listenShop();
+    paintRole(); paintAccount();
+    gate(null);
+    applySettings(); go('sell');
+    flush(); netState();
+  }
+
+  /* ---------- ฟังข้อมูลจากคลาวด์ ---------- */
+  function listen(key, target, onData) {
+    if (subs.has(key)) return;
+    subs.set(key, F.onSnapshot(target, onData, e => {
+      console.error('listen', key, e);
+      if (e.code === 'permission-denied') recheck();
+    }));
+  }
+  let recheckT;
+  function recheck() { // โดนปฏิเสธสิทธิ์: อาจถูกลบสิทธิ์ ลองโหลดสิทธิ์ใหม่
+    clearTimeout(recheckT);
+    recheckT = setTimeout(() => auth.currentUser && onUser(auth.currentUser), 1500);
+  }
+  // ใช้ object เดิม (dialog ที่เปิดค้างอยู่ยังแก้ของจริงได้)
+  function adopt(list, docs) {
+    const cur = new Map(list.map(x => [x.id, x]));
+    return docs.map(d => {
+      const o = cur.get(d.id);
+      if (!o || o === d) return d; // o === d: ตัวเดียวกันอยู่แล้ว (ถ้าล้างก่อนจะหายหมด)
+      const v = { ...d }; Object.keys(o).forEach(k => delete o[k]); return Object.assign(o, v);
+    });
+  }
+  const rows = snap => snap.docs.map(d => ({ ...d.data(), id: d.id }));
+
+  function listenShop() {
+    const shop = SHOP;
+    listen('settings', F.doc(db, 'shops', shop), s => {
+      if (!s.exists()) {
+        if (!s.metadata.fromCache && admin()) { baseSettings = ''; save(); } // ร้านใหม่: แอดมินเขียนค่าเริ่มต้นขึ้นไป
+        return;
+      }
+      S.settings = { ...blankData().settings, shop: 'Shopfin ' + SHOPS[shop], ...s.data().settings };
+      baseSettings = stable(S.settings);
+      later();
+    });
+    listen('products', scol(shop, 'products'), snap => {
+      if (snap.metadata.fromCache && snap.empty && S.products.length) return; // ออฟไลน์: ใช้รายการที่จำไว้
+      const docs = rows(snap);
+      S.products = adopt(S.products, docs);
+      base.products = new Map(docs.map(d => [d.id, stable(d)]));
+      later();
+    });
+    if (!admin()) return; // ลูกน้อง: ไม่โหลดบิล กะ หรือค้างจ่าย
+    const y = startOf(dayKey(Date.now() - DAY));
+    listenBills('recent', F.query(scol(shop, 'bills'), F.where('time', '>=', y)));
+    listenBills('debt', F.query(scol(shop, 'bills'), F.where('pay.method', '==', 'debt')));
+    listen('shifts', F.query(scol(shop, 'shifts'), F.orderBy('openedAt', 'desc'), F.limit(20)), snap => {
+      const docs = rows(snap).sort((a, b) => a.openedAt - b.openedAt);
+      S.shifts = adopt(S.shifts, docs); base.shifts = new Map(docs.map(d => [d.id, stable(d)])); later();
+    });
+    listen('debtPays', F.query(scol(shop, 'debtPays'), F.where('time', '>=', Date.now() - 7 * DAY)), snap => {
+      const docs = rows(snap).sort((a, b) => a.time - b.time);
+      S.debtPays = adopt(S.debtPays, docs); base.debtPays = new Map(docs.map(d => [d.id, stable(d)])); later();
+    });
+  }
+  function listenBills(key, q) {
+    billSrc.set(key, billSrc.get(key) || null);
+    listen('bills:' + key, q, snap => { billSrc.set(key, new Map(rows(snap).map(b => [b.id, b]))); mergeBills(); });
+  }
+  function mergeBills() {
+    const all = new Map();
+    for (const m of billSrc.values()) if (m) for (const [id, b] of m) all.set(id, b);
+    base.bills = new Map([...all].map(([id, b]) => [id, stable(b)]));
+    for (const b of outbox) if (!all.has(b.id)) all.set(b.id, b);
+    for (const id of inflight) { const b = outbox.find(x => x.id === id); if (b && !base.bills.has(id)) base.bills.set(id, stable(b)); }
+    S.bills = adopt(S.bills, [...all.values()].sort((a, b) => a.time - b.time));
+    later();
+  }
+  // หน้ารายงานเลือกวันที่เก่ากว่าเมื่อวาน: โหลดบิลวันนั้นเพิ่ม
+  function needDay(day) {
+    if (!admin() || !SHOP) return;
+    if (startOf(day) >= startOf(dayKey(Date.now() - DAY))) return; // มีอยู่แล้วใน 'recent'
+    if (billSrc.has('day:' + day)) return;
+    const t = startOf(day);
+    listenBills('day:' + day, F.query(scol(SHOP, 'bills'), F.where('time', '>=', t), F.where('time', '<', t + DAY)));
+  }
+  // ยอดขายวันหนึ่งของทั้งสองร้าน (null = กำลังโหลด)
+  function totals(day) {
+    if (!admin() || !SHOP) return null;
+    const out = {};
+    for (const sh of Object.keys(SHOPS)) {
+      let list;
+      if (sh === SHOP) list = S.bills.filter(b => dayKey(b.time) === day);
+      else {
+        const k = sh + ':' + day;
+        if (!side.has(k)) {
+          side.set(k, null);
+          const t = startOf(day);
+          listen('side:' + k, F.query(scol(sh, 'bills'), F.where('time', '>=', t), F.where('time', '<', t + DAY)),
+            snap => { side.set(k, rows(snap)); later(); });
+        }
+        list = side.get(k);
+      }
+      out[sh] = list && { sum: r2(list.filter(b => !b.void).reduce((s, b) => s + b.total, 0)), n: list.filter(b => !b.void).length };
+    }
+    return out;
+  }
+
+  // รวมการวาดจอใหม่ไว้ครั้งเดียวต่อเฟรม
+  let rT = 0;
+  function later() {
+    if (rT) return;
+    rT = requestAnimationFrame(() => {
+      rT = 0; persist(); applySettings(); updateDebtPill();
+      if (view === 'sell') { renderQuick(); renderCats(); renderGrid(); renderCart(); }
+      else if (view === 'settings') { if (!setDirty) renderSettings(); }
+      else ({ products: renderProducts, report: renderReport, debt: renderDebt })[view]?.();
+    });
+  }
+
+  /* ---------- ส่งของที่แก้ในเครื่องขึ้นคลาวด์ (เรียกจาก save()) ---------- */
+  function fail(what) {
+    return e => {
+      console.error(what, e);
+      toast(e.code === 'permission-denied' ? `ไม่มีสิทธิ์บันทึก${what}` : `บันทึก${what}ไม่สำเร็จ: ${errText(e)}`);
+      if (e.code === 'permission-denied') recheck();
+    };
+  }
+  function push() {
+    // สินค้า: สต็อกส่งเป็น "บวก/ลบเท่าไร" สองเครื่องขายพร้อมกันยอดจะไม่ทับกัน
+    const seen = new Set();
+    for (const p of S.products) {
+      seen.add(p.id);
+      const j = stable(p), old = base.products.get(p.id);
+      if (old === j) continue;
+      if (!old) {
+        if (admin()) { F.setDoc(sdoc('products', p.id), plain(p)).catch(fail('สินค้า')); base.products.set(p.id, j); }
+        continue;
+      }
+      const o = JSON.parse(old), d = r2((+p.stock || 0) - (+o.stock || 0));
+      if (stable({ ...p, stock: 0 }) === stable({ ...o, stock: 0 })) {
+        if (d) F.updateDoc(sdoc('products', p.id), { stock: F.increment(d) }).catch(fail('สต็อก'));
+      } else if (admin()) F.setDoc(sdoc('products', p.id), { ...plain(p), stock: F.increment(d) }, { merge: true }).catch(fail('สินค้า'));
+      base.products.set(p.id, j);
+    }
+    if (admin()) for (const id of [...base.products.keys()]) if (!seen.has(id)) { F.deleteDoc(sdoc('products', id)).catch(fail('การลบสินค้า')); base.products.delete(id); }
+
+    // บิล: ของใหม่เข้ากล่องรอส่ง  ของเดิมที่แก้ (ยกเลิกบิล รับชำระหนี้) แอดมินเท่านั้น
+    for (const b of S.bills) {
+      const old = base.bills.get(b.id);
+      if (!old) {
+        if (!outbox.some(x => x.id === b.id)) { b.shop = SHOP; b.by = me.uid; outbox.push(b); }
+        continue;
+      }
+      const j = stable(b);
+      if (old !== j && admin()) { F.setDoc(F.doc(db, 'shops', b.shop || SHOP, 'bills', b.id), plain(b)).catch(fail('บิล')); base.bills.set(b.id, j); }
+    }
+
+    if (!admin()) return;
+    for (const k of ['shifts', 'debtPays']) {
+      const ids = new Set();
+      for (const x of S[k]) { ids.add(x.id); const j = stable(x); if (base[k].get(x.id) !== j) { F.setDoc(sdoc(k, x.id), plain(x)).catch(fail(k === 'shifts' ? 'กะ' : 'การรับชำระ')); base[k].set(x.id, j); } }
+      for (const id of [...base[k].keys()]) if (!ids.has(id)) { F.deleteDoc(sdoc(k, id)).catch(fail('การย้อนกลับ')); base[k].delete(id); }
+    }
+    const js = stable(S.settings);
+    if (js !== baseSettings) { F.setDoc(F.doc(db, 'shops', SHOP), { settings: plain(S.settings) }, { merge: true }).catch(fail('การตั้งค่า')); baseSettings = js; }
+  }
+  function save() {
+    if (!me || !SHOP) return;
+    try { push(); } catch (e) { console.error(e); }
+    persist(); flush();
+  }
+
+  // ส่งบิลในกล่องรอส่ง ส่งถึงแล้วค่อยเอาออก (ส่งซ้ำได้ ไม่เกิดบิลซ้ำ เพราะใช้รหัสบิลเดิม)
+  function flush() {
+    if (!me) return;
+    for (const b of outbox) {
+      if (inflight.has(b.id)) continue;
+      inflight.add(b.id);
+      const data = plain(b), ref = F.doc(db, 'shops', b.shop, 'bills', b.id);
+      base.bills.set(b.id, stable(data));
+      F.setDoc(ref, data).then(() => sent(b.id)).catch(async e => {
+        if (e.code === 'permission-denied') { // อาจส่งถึงไปแล้วรอบก่อน (ลูกน้องเขียนทับไม่ได้)
+          try { const s = await F.getDoc(ref); if (s.exists() && s.data().by === me?.uid) return sent(b.id); } catch { /* ยังไม่มีเน็ต */ }
+        }
+        console.error('ส่งบิลไม่สำเร็จ', b.no, e);
+        inflight.delete(b.id); netState();
+        setTimeout(flush, 30000);
+      });
+    }
+    netState();
+  }
+  function sent(id) {
+    inflight.delete(id);
+    outbox = outbox.filter(x => x.id !== id);
+    if (!admin()) S.bills = S.bills.filter(x => x.id !== id); // เครื่องลูกน้องไม่เก็บบิล
+    persist(); netState();
+  }
+  function netState() {
+    const el = $('#net'); if (!el) return;
+    const n = outbox.length;
+    el.textContent = n ? `⏳ รอส่ง ${n} บิล` : navigator.onLine ? '☁️ ออนไลน์' : '📴 ออฟไลน์';
+    el.title = n ? 'บิลเก็บไว้ในเครื่องนี้แล้ว จะส่งเองเมื่อมีเน็ต อย่าล้างข้อมูลเบราว์เซอร์' : '';
+    el.classList.toggle('wait', !!n || !navigator.onLine);
+  }
+  addEventListener('online', () => { flush(); netState(); });
+  addEventListener('offline', netState);
+
+  /* ---------- แถบบัญชีด้านบน ---------- */
+  function paintAccount() {
+    $('#acct').hidden = !me;
+    if (!me) return;
+    const sel = $('#shopSel');
+    sel.hidden = !admin();
+    sel.innerHTML = Object.entries(SHOPS).map(([k, n]) => `<option value="${k}"${k === SHOP ? ' selected' : ''}>${n}</option>`).join('');
+    $('#acctName').textContent = admin() ? `${me.user} · แอดมิน` : `${SHOPS[SHOP]} · ${me.user}`;
+  }
+  $('#shopSel').onchange = e => {
+    const v = e.target.value;
+    if (setDirty && !confirm('การตั้งค่ายังไม่ได้บันทึก เปลี่ยนร้านแล้วจะหายไป เปลี่ยนเลยไหม?')) { e.target.value = SHOP; return; }
+    openShop(v); toast('เปิดร้าน' + SHOPS[v] + 'แล้ว');
+  };
+  $('#logoutBtn').onclick = () => {
+    const n = outbox.length;
+    openDlg(`${head('ออกจากระบบ')}<p class="hint">${n ? `ยังมี ${n} บิลที่รอส่ง บิลเก็บไว้ในเครื่องนี้ จะส่งต่อเมื่อเข้าสู่ระบบด้วยบัญชีเดิมบนเครื่องนี้` : 'ออกแล้วต้องใส่ชื่อผู้ใช้และรหัสผ่านใหม่'}</p>
+      <div class="foot"><button type="button" class="btn" id="outOk" data-primary>ออกจากระบบ</button></div>`, f => {
+      f.querySelector('#outOk').onclick = () => { closeDlg(); A.signOut(auth); };
+      f.querySelector('#outOk').focus();
+    });
+  };
+
+  /* ---------- บัญชีผู้ใช้ (แอดมิน) ---------- */
+  let ownerUid = null;
+  async function renderUsers() {
+    const box = $('#userList'); if (!box || !admin()) return;
+    box.innerHTML = '<p class="hint">กำลังโหลด…</p>';
+    try {
+      if (!ownerUid) ownerUid = (await F.getDoc(F.doc(db, 'meta', 'owner'))).data()?.uid;
+      const list = rows(await F.getDocs(F.collection(db, 'users'))).sort((a, b) => a.role.localeCompare(b.role) || a.user.localeCompare(b.user));
+      box.innerHTML = list.map(u => {
+        const self = u.id === me.uid, owner = u.id === ownerUid;
+        return `<div class="user-row" data-uid="${u.id}">
+          <div><b>${esc(u.user)}</b>${self ? ' <span class="tag">คุณ</span>' : ''}${owner ? ' <span class="tag">เจ้าของ</span>' : ''}<br>
+          <span class="hint">${u.role === 'admin' ? 'แอดมิน · เห็นทุกอย่างทั้งสองร้าน' : 'ลูกน้อง · ขายอย่างเดียว'}</span></div>
+          ${u.role === 'staff' ? `<label class="sr-only" for="us-${u.id}">ร้านของ ${esc(u.user)}</label><select id="us-${u.id}" data-shop>${Object.entries(SHOPS).map(([k, n]) => `<option value="${k}"${k === u.shop ? ' selected' : ''}>${n}</option>`).join('')}</select>` : '<span></span>'}
+          ${self || owner ? '<span></span>' : `<button type="button" class="btn sm ghost danger-t" data-del>ลบสิทธิ์</button>`}
+        </div>`;
+      }).join('');
+    } catch (e) { box.innerHTML = `<p class="err">โหลดรายชื่อไม่ได้: ${esc(errText(e))}</p>`; }
+  }
+  $('#userList').addEventListener('change', async e => {
+    const s = e.target.closest('[data-shop]'); if (!s) return;
+    const uid = s.closest('[data-uid]').dataset.uid;
+    try { await F.updateDoc(F.doc(db, 'users', uid), { shop: s.value }); toast('ย้ายไปร้าน' + SHOPS[s.value] + 'แล้ว (มีผลตอนเปิดหน้าใหม่)'); }
+    catch (err) { toast(errText(err)); renderUsers(); }
+  });
+  $('#userList').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    const row = b.closest('[data-uid]'), name = row.querySelector('b').textContent;
+    openDlg(`${head('ลบสิทธิ์ ' + esc(name))}<p class="hint">บัญชีนี้จะเข้าใช้งานไม่ได้ทันที (ถ้าเปิดค้างอยู่จะเด้งออก) ชื่อผู้ใช้นี้จะใช้ซ้ำไม่ได้ ถ้าจะให้กลับมาใช้ ให้สร้างบัญชีชื่อใหม่</p>
+      <div class="foot"><button type="button" class="btn danger" id="udOk" data-primary>ลบสิทธิ์</button></div>`, f => {
+      f.querySelector('#udOk').onclick = async () => {
+        try { await F.deleteDoc(F.doc(db, 'users', row.dataset.uid)); closeDlg(); toast('ลบสิทธิ์ ' + name + ' แล้ว'); renderUsers(); }
+        catch (err) { closeDlg(); toast(errText(err)); }
+      };
+    });
+  });
+  $('#userForm').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target, u = checkUser(f.user); if (!u) return;
+    const p = f.pass.value, role = f.role.value, shop = f.shop.value;
+    if (p.length < 6) return fieldErr(f.pass, 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว');
+    const btn = f.querySelector('button'); btn.disabled = true;
+    // สร้างบัญชีด้วยแอปตัวที่สอง แอดมินจะได้ไม่ถูก login ทับ
+    const tmp = M.initializeApp(window.FIREBASE_CONFIG, 'add-' + Date.now());
+    try {
+      const a2 = A.initializeAuth(tmp, { persistence: A.inMemoryPersistence });
+      if (EMU) A.connectAuthEmulator(a2, 'http://127.0.0.1:9099', { disableWarnings: true });
+      const c = await A.createUserWithEmailAndPassword(a2, email(u), p);
+      await A.signOut(a2);
+      await F.setDoc(F.doc(db, 'users', c.user.uid), role === 'admin' ? { role, user: u, name: u } : { role, shop, user: u, name: u });
+      f.reset(); f.role.onchange();
+      toast(`สร้างบัญชี ${u} แล้ว (${role === 'admin' ? 'แอดมิน' : 'ลูกน้อง ร้าน' + SHOPS[shop]})`);
+      renderUsers();
+    } catch (err) { fieldErr(err.code === 'auth/weak-password' ? f.pass : f.user, errText(err)); }
+    finally { btn.disabled = false; M.deleteApp(tmp).catch(() => {}); }
+  };
+  $('#userForm').role.onchange = () => { $('#userForm').shop.closest('label').hidden = $('#userForm').role.value === 'admin'; };
+
+  /* ---------- สำรอง / นำเข้า ---------- */
+  async function exportData() {
+    const get = async k => rows(await F.getDocs(scol(SHOP, k)));
+    const [products, bills, shifts, debtPays] = await Promise.all(['products', 'bills', 'shifts', 'debtPays'].map(get));
+    return { shopId: SHOP, settings: S.settings, products, bills: bills.sort((a, b) => a.time - b.time), shifts, debtPays, seq: S.seq, held: [], cart: { items: [], disc: null } };
+  }
+  async function importData(d) {
+    const ops = [];
+    for (const p of d.products || []) if (p?.id) ops.push([sdoc('products', String(p.id)), p]);
+    for (const b of d.bills || []) if (b?.id) ops.push([sdoc('bills', String(b.id)), { ...b, shop: SHOP, by: b.by || me.uid, void: b.void ?? null }]);
+    for (const k of ['shifts', 'debtPays']) for (const x of d[k] || []) if (x?.id) ops.push([sdoc(k, String(x.id)), x]);
+    if (d.settings) { const { shop: _s, pinHash: _p, ...st } = d.settings; ops.push([F.doc(db, 'shops', SHOP), { settings: { ...S.settings, ...st } }, true]); }
+    for (let i = 0; i < ops.length; i += 400) {
+      const bt = F.writeBatch(db);
+      ops.slice(i, i + 400).forEach(([r, v, merge]) => bt.set(r, plain(v), merge ? { merge: true } : {}));
+      await bt.commit();
+    }
+    return { products: (d.products || []).length, bills: (d.bills || []).length };
+  }
+
+  window.CLOUD = { save, needDay, totals, renderUsers, exportData, importData, shops: SHOPS, get shopName() { return SHOPS[SHOP] || ''; }, get tag() { return me ? me.uid.slice(0, 2).toUpperCase() : ''; } };
+  init();
+})();

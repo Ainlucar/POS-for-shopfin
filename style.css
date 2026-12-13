@@ -56,7 +56,13 @@ input,textarea{caret-color:var(--pink)}
 .tab{background:transparent;border:0;border-radius:999px;padding:9px 16px;color:var(--mute);font-weight:700;white-space:nowrap}
 .tab:hover{background:var(--panel-2);color:var(--text)}
 .tab.on{background:var(--pink);color:#fff}
-.tab.locked::after{content:"🔒";font-size:.75em;margin-left:4px}
+.acct{display:flex;align-items:center;gap:8px;flex:none}
+.tabs[hidden]+.acct{margin-left:auto}
+.acct select{border:2px solid var(--line-2);border-radius:999px;padding:6px 12px;background:var(--panel);font-weight:700;color:var(--pink-ink);min-height:40px}
+.acct-n{font-size:.85rem;color:var(--mute);white-space:nowrap}
+.net{font-size:.8rem;border-radius:999px;padding:2px 10px;background:var(--good-bg);color:var(--good);white-space:nowrap}
+.net.wait{background:var(--warn-bg);color:var(--warn)}
+.chip.sm{padding:4px 12px;min-height:40px}
 .pill{background:var(--yellow);color:var(--text);border-radius:999px;padding:0 7px;font-size:.75rem;margin-left:2px}
 
 .view{display:none}
@@ -391,6 +397,10 @@ dialog.wide{max-width:min(820px,96vw)}
   .cart:not(.open) .cart-body{display:none}
   .scrim:not([hidden]){display:block;position:fixed;inset:0;background:rgba(58,36,48,.4);z-index:14}
   .kbd{display:none}
+  /* แอดมินบนมือถือ: แถบบัญชีอยู่บรรทัดบน เมนูลงบรรทัดล่าง */
+  .role-admin .bar{flex-wrap:wrap}
+  .role-admin .acct{margin-left:auto}
+  .role-admin .tabs{order:3;width:100%;margin-left:0}
 }
 @keyframes bump{40%{transform:translateY(-6px)}}
 @media (max-width:560px){
@@ -405,3 +415,47 @@ dialog.wide{max-width:min(820px,96vw)}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .link{background:none;border:0;padding:0;color:var(--pink-ink);font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+/* ---------- เข้าสู่ระบบ / สิทธิ์ ---------- */
+.gate{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:var(--bg);
+  background-image:radial-gradient(var(--pink-soft) 1.5px,transparent 1.6px);background-size:26px 26px;overflow-y:auto}
+.gate-card{width:min(400px,100%);background:var(--panel);border:3px solid var(--line-2);border-radius:24px;padding:28px 24px;box-shadow:var(--shadow);display:grid;gap:14px;text-align:center}
+.gate-card h1{font:600 1.6rem var(--round);color:var(--pink-ink)}
+.gate-logo{width:84px;height:84px;margin:0 auto;border-radius:50%;background:var(--pink-soft) url("melody-head.png") center 40%/86% no-repeat;background-blend-mode:multiply;border:3px solid var(--pink-mid)}
+.gate-msg{color:var(--mute);text-wrap:pretty}
+.gate-msg.bad{color:var(--bad);font-weight:700}
+.gate .form{text-align:left;max-width:none}
+.gate input{min-height:48px}
+.gate .btn{min-height:50px;font-size:1.05rem}
+.gate .link{justify-self:center}
+.pick{display:grid;gap:10px}
+.pick .btn{min-height:56px;font-size:1.15rem}
+.gate .actions{justify-content:center}
+.spin{width:36px;height:36px;margin:0 auto;border-radius:50%;border:4px solid var(--pink-soft);border-top-color:var(--pink);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.gated{overflow:hidden}
+/* ลูกน้อง: ไม่แสดงสต็อก */
+.role-staff .item .st{display:none}
+/* รายงาน: ยอดสองร้าน */
+.tiles.both{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tiles.both:empty{display:none}
+.tile.cur{border-color:var(--pink-mid)}
+.tile .hint{font-size:.82rem}
+.tile.hot .hint{color:#fff}
+/* บัญชีผู้ใช้ */
+#usersCard,#usersCard+.card{max-width:none}
+.user-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px dashed var(--line-2)}
+.user-row select{border:2px solid var(--line-2);border-radius:12px;padding:6px 10px;background:var(--panel);min-height:40px}
+.user-form{display:grid;gap:12px;padding-top:6px}
+.user-form h4{font:600 1rem var(--round);color:var(--pink-ink)}
+.user-form .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.user-form label{display:grid;gap:6px;font-weight:500;color:var(--mute)}
+.user-form select{border:2px solid var(--line-2);border-radius:12px;padding:10px;background:var(--panel);min-height:44px}
+.danger-t{color:var(--bad)}
+#dataShop:not(:empty)::before{content:" "}
+@media (max-width:560px){
+  .role-admin .acct-n{display:none}
+  .user-form .row2{grid-template-columns:1fr}
+  .tiles.both{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tiles.both .hot{grid-column:1/-1}
+}

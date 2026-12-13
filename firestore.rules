@@ -1,0 +1,76 @@
+rules_version = '2';
+// กฎสิทธิ์ของ Shopfin POS — ตัวนี้คือที่กันข้อมูลจริง (หน้าเว็บแค่ซ่อนปุ่ม)
+// สาขา: tsh = ทุ่งสองห้อง, dmk = ดอนเมือง
+// - แอดมิน: อ่าน/เขียนได้ทุกอย่างทุกสาขา และจัดการบัญชีผู้ใช้
+// - ลูกน้อง: อ่านการตั้งค่าร้านกับรายการสินค้าของสาขาตัวเอง, บันทึกบิลใหม่, ตัดสต็อก
+//            อ่านบิล ยอดขาย ค้างจ่าย กะ หรือบัญชีคนอื่นไม่ได้
+// - คนที่สมัครเองแต่ไม่มีโปรไฟล์ใน users: ทำอะไรไม่ได้เลย
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function ownerPath() { return /databases/$(db)/documents/meta/owner; }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function me() { return get(profilePath()).data; }
+    function isAdmin() { return hasProfile() && me().role == 'admin'; }
+    function isStaffOf(shop) { return hasProfile() && me().role == 'staff' && me().shop == shop; }
+    function canUse(shop) { return isAdmin() || isStaffOf(shop); }
+    function validShop(shop) { return shop in ['tsh', 'dmk']; }
+    function validProfile(d) {
+      return d.keys().hasOnly(['role', 'shop', 'name', 'user'])
+        && (d.role == 'admin' || (d.role == 'staff' && validShop(d.shop)));
+    }
+    function isOwner(uid) { return exists(ownerPath()) && get(ownerPath()).data.uid == uid; }
+
+    // เจ้าของ (แอดมินคนแรก): ตั้งได้ครั้งเดียว ต้องเขียนพร้อมโปรไฟล์แอดมินของตัวเองใน batch เดียวกัน
+    match /meta/owner {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'time'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(profilePath()).data.role == 'admin';
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if validProfile(request.resource.data) && (isAdmin() || (
+        signedIn() && request.auth.uid == uid && !exists(ownerPath())
+        && request.resource.data.role == 'admin'
+        && getAfter(ownerPath()).data.uid == uid));
+      // เปลี่ยนสิทธิ์/สาขาได้ แต่ลดสิทธิ์ตัวเองหรือเจ้าของไม่ได้ (กันล็อกตัวเองออก)
+      allow update: if isAdmin() && validProfile(request.resource.data)
+        && (request.resource.data.role == 'admin' || (uid != request.auth.uid && !isOwner(uid)));
+      allow delete: if isAdmin() && uid != request.auth.uid && !isOwner(uid);
+    }
+
+    match /shops/{shop} {
+      allow get: if validShop(shop) && canUse(shop);
+      allow create, update: if validShop(shop) && isAdmin();
+
+      match /products/{pid} {
+        allow read: if canUse(shop);
+        allow create, delete: if isAdmin();
+        // ลูกน้องแก้ได้แค่จำนวนสต็อก (ขายแล้วตัดสต็อก)
+        allow update: if isAdmin() || (isStaffOf(shop)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock']));
+      }
+
+      match /bills/{bid} {
+        allow list, update, delete: if isAdmin();
+        // ลูกน้องเช็กได้แค่ว่าบิลที่ตัวเองส่ง ขึ้นไปถึงแล้วหรือยัง (กันส่งซ้ำตอนเน็ตหลุด)
+        allow get: if isAdmin() || (isStaffOf(shop)
+          && (resource == null || resource.data.by == request.auth.uid));
+        allow create: if canUse(shop)
+          && request.resource.data.id == bid
+          && request.resource.data.shop == shop
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.void == null
+          && request.resource.data.total is number;
+      }
+
+      match /shifts/{id} { allow read, write: if isAdmin(); }
+      match /debtPays/{id} { allow read, write: if isAdmin(); }
+    }
+  }
+}

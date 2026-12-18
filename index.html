@@ -8,10 +8,44 @@
 <link rel="icon" href="melody-head.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261213b">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261218h">
 </head>
 <body class="gated">
+<!-- ไอคอนเส้นชุด lucide (ISC) ใช้ด้วย <use href="#i-ชื่อ"> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></symbol>
+<symbol id="i-bills" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8M16 12H8M13 16H8"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h.01M11 9h6M7 14.5h.01M11 14.5h6"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16M8 17v-4M13 17V8M18 17V5"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73zM12 22V12M3.3 7l8.7 5 8.7-5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M2 6h4M2 10h4M2 14h4M2 18h4"/><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9.5 8h5M9.5 12H16M9.5 16H14"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+<symbol id="i-new" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z"/><path d="M7.5 7.5h.01"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4"/></symbol>
+<symbol id="i-print" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+<symbol id="i-cash" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M21 15h-3a2 2 0 0 0-2 2v4M21 21h.01M12 7v3a2 2 0 0 1-2 2H7M3 12h.01M12 3h.01M12 16h.01M16 12h1M21 12h.01M12 21h.01"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></symbol>
+</svg>
+
 
 <!-- ========== เข้าสู่ระบบ (ปิดทุกอย่างไว้จนกว่าจะรู้สิทธิ์) ========== -->
 <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateT">
@@ -26,8 +60,8 @@
       <button class="btn" id="loginBtn">เข้าสู่ระบบ</button>
     </form>
     <div class="pick" id="pickShop" hidden>
-      <button type="button" class="btn" data-shop="tsh">🏠 ทุ่งสองห้อง</button>
-      <button type="button" class="btn" data-shop="dmk">🏠 ดอนเมือง</button>
+      <button type="button" class="btn" data-shop="tsh">ทุ่งสองห้อง</button>
+      <button type="button" class="btn" data-shop="dmk">ดอนเมือง</button>
     </div>
     <div class="actions" id="gateActs" hidden>
       <button type="button" class="btn ghost" id="gateRetry">ลองใหม่</button>
@@ -38,100 +72,119 @@
 
 <header class="top">
   <div class="bar">
+    <button type="button" class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="menu-t">เมนู</span></button>
     <div class="logo" aria-hidden="true"></div>
-    <div class="brand"><span id="shopName">Shopfin</span><small id="clock">&nbsp;</small></div>
-    <nav class="tabs" aria-label="เมนู">
-      <button class="tab on" data-view="sell"><span aria-hidden="true">🛒</span> ขาย</button>
-      <button class="tab" data-view="products"><span aria-hidden="true">📦</span> สินค้า</button>
-      <button class="tab" data-view="report"><span aria-hidden="true">📊</span> รายงาน</button>
-      <button class="tab" data-view="debt"><span aria-hidden="true">📒</span> ค้างจ่าย <b class="pill" id="debtCount" hidden></b></button>
-      <button class="tab" data-view="settings"><span aria-hidden="true">⚙️</span> ตั้งค่า</button>
-    </nav>
+    <div class="brand"><span id="pageName">ขายสินค้า</span><small id="shopName">Shopfin</small></div>
+    <span class="clock" id="clock"></span>
     <div class="acct" id="acct" hidden>
-      <select id="shopSel" aria-label="ร้านที่เปิดอยู่"></select>
-      <span class="acct-n" id="acctName"></span>
       <span class="net" id="net" role="status"></span>
-      <button type="button" class="chip sm" id="logoutBtn">ออก</button>
+      <select id="shopSel" aria-label="ร้านที่เปิดอยู่"></select>
     </div>
   </div>
+  <nav class="menu" id="menu" aria-label="เมนู" inert>
+    <div class="menu-g"><h3>ขาย</h3>
+      <button type="button" class="tab on" data-view="sell"><svg class="ico" aria-hidden="true"><use href="#i-cart"/></svg><span><b>ขายสินค้า</b><small>สแกนและรับเงิน</small></span></button>
+      <button type="button" class="tab" data-view="bills"><svg class="ico" aria-hidden="true"><use href="#i-bills"/></svg><span><b>จัดการบิลขาย</b><small>แก้ไข ยกเลิก พิมพ์ซ้ำ</small></span></button>
+      <button type="button" class="tab" data-view="debt"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg><span><b>ค้างจ่าย</b><small>ลูกค้าที่ยังไม่จ่าย</small></span><span class="pill" id="debtCount" hidden></span></button>
+    </div>
+    <div class="menu-g"><h3>รายงาน</h3>
+      <button type="button" class="tab" data-view="report"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span><b>ภาพรวมร้าน</b><small>ยอดวันนี้ กะ รายเดือน</small></span></button>
+      <button type="button" class="tab" data-view="daily"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg><span><b>ยอดขายรายวัน</b><small>ตารางบิลตามช่วงวัน</small></span></button>
+      <button type="button" class="tab" data-view="detail"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg><span><b>รายละเอียดการขาย</b><small>ดูสินค้าทีละบิล</small></span></button>
+    </div>
+    <div class="menu-g"><h3>ร้าน</h3>
+      <button type="button" class="tab" data-view="products"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span><b>สินค้า</b><small>ราคา สต็อก บาร์โค้ด</small></span></button>
+      <button type="button" class="tab" data-view="settings"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg><span><b>ตั้งค่า</b><small>ใบเสร็จ บัญชีผู้ใช้</small></span></button>
+    </div>
+    <div class="menu-foot"><span id="acctName"></span><button type="button" class="btn sm ghost" id="logoutBtn"><svg class="ico" aria-hidden="true"><use href="#i-out"/></svg>ออกจากระบบ</button></div>
+  </nav>
 </header>
+<div class="menu-scrim" id="menuScrim"></div>
 
 <main>
   <!-- ========== ขาย ========== -->
   <section class="view sell on" id="view-sell">
-    <div class="left">
-      <!-- ช่องเดียว: สแกนบาร์โค้ด หรือพิมพ์ราคา -->
+    <div class="sale">
+      <div class="sale-bar">
+        <button type="button" class="btn ghost" id="clearBtn"><svg class="ico" aria-hidden="true"><use href="#i-new"/></svg>เริ่มขายใหม่</button>
+        <button type="button" class="btn ghost" id="lastBtn"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg>บิลล่าสุด</button>
+        <span class="vr" aria-hidden="true"></span>
+        <button type="button" class="btn ghost" id="holdBtn"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg>พักบิล</button>
+        <button type="button" class="btn ghost" id="heldBtn"><svg class="ico" aria-hidden="true"><use href="#i-bills"/></svg>บิลที่พัก <b id="heldCount">0</b></button>
+        <button type="button" class="btn ghost" id="discBtn"><svg class="ico" aria-hidden="true"><use href="#i-tag"/></svg>ส่วนลด</button>
+        <button type="button" class="link" id="keysBtn">คีย์ลัด</button>
+      </div>
+
       <form class="entry" id="entryForm" autocomplete="off">
-        <label class="entry-box">
-          <span class="entry-label" id="entryLabel">สแกนบาร์โค้ด หรือพิมพ์ราคา</span>
-          <input id="entry" inputmode="decimal" enterkeyhint="done" aria-describedby="entryHint">
-        </label>
-        <button class="add-btn" id="addBtn">ใส่ตะกร้า<small class="kbd">Enter</small></button>
+        <div class="f f-staff"><span class="lb">พนักงาน</span><span class="ro"><span id="staffName">–</span><button type="button" class="icon-btn" id="goSet" data-go="settings" aria-label="ตั้งค่า" title="ตั้งค่า"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg></button></span></div>
+        <div class="f f-branch"><span class="lb">สาขา</span><span class="ro" id="branchName">–</span></div>
+        <label class="f f-member"><span class="lb">ชื่อสมาชิก <kbd>F2</kbd></span><input id="member" list="memberList" placeholder="ไม่ใส่ก็ได้"></label>
+        <datalist id="memberList"></datalist>
+        <label class="f f-note"><span class="lb">หมายเหตุ <small>ของรายการ ไม่ใช่ของบิล</small></span><input id="note" placeholder="กรอกก่อนป้อนรหัสสินค้า" maxlength="80"></label>
+        <label class="f f-qty"><span class="lb">จำนวน <kbd>F4</kbd></span><input id="qty" inputmode="decimal" value="1"></label>
+        <label class="f f-code"><span class="lb">บาร์โค้ด หรือราคา <kbd>F8</kbd></span><input id="entry" inputmode="decimal" enterkeyhint="done" placeholder="สแกน หรือพิมพ์ราคา" aria-describedby="entryLabel"></label>
+        <div class="f-act">
+          <button type="button" class="btn ghost" id="findBtn"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>ค้นหา <kbd>F9</kbd></button>
+          <button type="button" class="btn ghost" id="scanBtn" title="สแกนด้วยกล้องมือถือ" aria-label="สแกนด้วยกล้อง"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg></button>
+          <button class="btn soft" id="addBtn"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>บันทึกรายการ <kbd>F10</kbd></button>
+        </div>
+        <p class="entry-msg" id="entryLabel"></p>
       </form>
-      <p class="entry-hint" id="entryHint">พิมพ์ <b>3x25</b> = 3 ชิ้น ชิ้นละ 25 บาท <span class="hide-sm">· พิมพ์ <b>3x</b> แล้วแตะปุ่มราคา = 3 ชิ้น · พิมพ์ชื่อสินค้าเพื่อค้นหา</span> · <button type="button" class="link" id="keysBtn">คีย์ลัด</button></p>
 
-      <!-- สรุปวันนี้ -->
-      <div class="dash" id="dash">
-        <button type="button" class="hello" id="hello" title="แตะเพื่อเปลี่ยนข้อความ">
-          <div class="mel-wave" aria-hidden="true"></div>
-          <div><div class="hello-t" id="helloT">สวัสดีค่ะ</div><div class="hello-s" id="helloS">&nbsp;</div></div>
-        </button>
-      </div>
-
-      <div class="mode">
-        <div class="mode-tabs" role="tablist" aria-label="วิธีใส่สินค้า">
-          <button class="mode-btn on" data-mode="keys" role="tab" id="tab-keys" aria-selected="true" aria-controls="pane-keys">🔢 คีย์ราคา</button>
-          <button class="mode-btn" data-mode="items" role="tab" id="tab-items" aria-selected="false" aria-controls="pane-items" tabindex="-1">🧺 เลือกสินค้า</button>
+      <div class="lines-box">
+        <table class="lines-t" id="linesT">
+          <thead><tr><th>#</th><th class="n-code">บาร์โค้ด</th><th>ภาพสินค้า</th><th>รายการ</th><th class="c">จำนวน</th><th class="r">ราคา</th><th class="r">รวม</th><th><span class="sr-only">ลบ</span></th></tr></thead>
+          <tbody id="lines"></tbody>
+        </table>
+        <div class="cart-empty" id="cartEmpty">
+          <div class="mel-sit" aria-hidden="true"></div>
+          <p>ยังไม่มีรายการ<br><span>สแกนบาร์โค้ด หรือพิมพ์ราคาแล้วกด Enter</span></p>
         </div>
-        <button class="icon-btn" id="scanBtn" title="สแกนด้วยกล้องมือถือ" aria-label="สแกนด้วยกล้อง">📷 <span>กล้อง</span></button>
-      </div>
-
-      <div class="pane keys on" id="pane-keys" role="tabpanel" aria-labelledby="tab-keys">
-        <div class="quick">
-          <h3>แตะราคา = ใส่ตะกร้าทันที</h3>
-          <div class="quick-grid" id="quick"></div>
-        </div>
-      </div>
-
-      <div class="pane items" id="pane-items" role="tabpanel" aria-labelledby="tab-items">
-        <input id="search" type="search" placeholder="ค้นหาชื่อสินค้า" autocomplete="off">
-        <div class="cats" id="cats"></div>
-        <div class="grid" id="grid"></div>
       </div>
     </div>
 
-    <div class="scrim" id="scrim" hidden></div>
-    <aside class="cart" id="cart" aria-label="ตะกร้า">
-      <div class="cart-head" id="cartHead">
-        <h2 class="cart-title">ตะกร้า <b id="cartQty">0</b> ชิ้น</h2>
-        <button type="button" class="cart-toggle" id="cartToggle" aria-expanded="false" aria-controls="cartBody">
-          <span class="ct-main"><span>ตะกร้า <b id="cartQtyM">0</b> ชิ้น</span><small class="cart-last" id="cartLast"></small></span>
-          <span class="cart-head-total" id="cartHeadTotal">฿0</span>
-          <span class="chev" aria-hidden="true">▲</span>
-        </button>
-        <button type="button" class="pay-mini" id="payMini" disabled>รับเงิน</button>
+    <aside class="side">
+      <button type="button" class="hello" id="hello" title="แตะเพื่อเปลี่ยนข้อความ">
+        <span class="mel-wave" aria-hidden="true"></span>
+        <span><span class="hello-t" id="helloT">สวัสดีค่ะ</span><span class="hello-s" id="helloS">&nbsp;</span></span>
+      </button>
+      <div class="board" id="board">
+        <section class="b-card"><div class="b-h"><h2>ค้างจ่าย</h2><button type="button" class="link" data-all>ดูทั้งหมด</button></div><div class="b-list" id="bDebt"></div></section>
+        <section class="b-card"><div class="b-h"><h2>บิลที่พัก</h2></div><div class="b-list" id="bHeld"></div></section>
+        <section class="b-card b-items" id="bItems" hidden><div class="b-h"><h2>แตะใส่บิล</h2></div><div class="b-grid" id="bGrid"></div></section>
       </div>
-      <div class="cart-body" id="cartBody">
-        <div class="cart-tools">
-          <button class="chip" id="holdBtn">⏸ พักบิล</button>
-          <button class="chip" id="heldBtn">📋 บิลที่พัก <b id="heldCount">0</b></button>
-          <button class="chip" id="discBtn">🏷 ส่วนลด</button>
-          <button class="chip" id="lastBtn">🧾 บิลล่าสุด</button>
-          <button class="chip danger" id="clearBtn">🗑 ล้าง</button>
-        </div>
-        <ul class="lines" id="lines"></ul>
-        <div class="cart-empty" id="cartEmpty">
-          <div class="mel-sit" aria-hidden="true"></div>
-          <p>ยังไม่มีของในตะกร้า<br><span>สแกน หรือแตะราคาทางซ้ายได้เลย</span></p>
-        </div>
-        <div class="sum">
-          <div class="row"><span>รวม</span><span id="sub">฿0</span></div>
-          <div class="row disc" id="discRow" hidden><span>ส่วนลด</span><span id="discShow"></span></div>
-          <div class="row total"><span>ยอดชำระ</span><span id="total">฿0</span></div>
-        </div>
-        <button class="pay-btn" id="payBtn" disabled>รับเงิน <small class="kbd">Ctrl</small></button>
+      <div class="pay-card" aria-label="สรุปยอด" role="group">
+        <div class="row"><span>จำนวน</span><span><b id="cartQty">0</b> ชิ้น</span></div>
+        <div class="row"><span>รวม</span><span id="sub">฿0</span></div>
+        <div class="row disc" id="discRow" hidden><span>ส่วนลด</span><span id="discShow"></span></div>
+        <div class="total"><span>ยอดชำระ</span><span id="total">฿0</span></div>
+        <button type="button" class="pay-btn" id="payBtn" disabled>รับเงิน <kbd>Ctrl</kbd></button>
       </div>
     </aside>
+  </section>
+
+  <!-- ========== จัดการบิลขาย / รายละเอียดการขาย / ยอดขายรายวัน (วาดโดย bills.js) ========== -->
+  <section class="view page" id="view-bills">
+    <div class="page-head"><h2>จัดการบิลขาย</h2></div>
+    <form class="card filters"></form>
+    <div class="bill-tools">
+      <input type="search" id="billSearch" placeholder="ค้นหาชื่อลูกค้า หรือเลขบิล" aria-label="ค้นหาชื่อลูกค้า หรือเลขบิล">
+      <button type="button" class="btn ghost" id="bulkPrint" disabled><svg class="ico" aria-hidden="true"><use href="#i-print"/></svg>พิมพ์ใบเสร็จ</button>
+      <button type="button" class="btn danger" id="bulkVoid" disabled><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg>ยกเลิกบิลที่เลือก</button>
+    </div>
+    <div class="out" aria-live="polite"></div>
+  </section>
+  <section class="view page" id="view-detail">
+    <div class="page-head"><h2>รายละเอียดการขาย</h2></div>
+    <form class="card filters"></form>
+    <div class="out" aria-live="polite"></div>
+  </section>
+  <section class="view page" id="view-daily">
+    <div class="page-head"><h2>ยอดขายรายวัน</h2>
+      <div class="actions"><button type="button" class="btn ghost" id="dayPdf"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>พิมพ์ / PDF</button><button type="button" class="btn ghost" id="dayCsv"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg>ส่งออก CSV</button></div></div>
+    <form class="card filters"></form>
+    <div class="seg" role="group" aria-label="มุมมอง"><button type="button" data-mode="bill" class="on" aria-pressed="true">มุมมองบิล</button><button type="button" data-mode="item" aria-pressed="false">มุมมองรายการ</button></div>
+    <div class="out" aria-live="polite"></div>
   </section>
 
   <!-- ========== สินค้า ========== -->
@@ -139,12 +192,13 @@
     <div class="page-head">
       <h2>สินค้า</h2>
       <div class="actions">
-        <button class="btn" id="addProd">+ เพิ่มสินค้า</button>
-        <label class="btn ghost">📥 นำเข้า CSV<input type="file" id="importCsv" accept=".csv,text/csv" hidden></label>
-        <button class="btn ghost" id="exportProd">📤 ส่งออก CSV</button>
+        <button class="btn" id="addProd"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>เพิ่มสินค้า</button>
+        <div class="imp"><select id="importType" aria-label="ชนิดไฟล์ที่จะนำเข้า"><option value=".xlsx" selected>Excel (.xlsx)</option><option value=".xls">Excel รุ่นเก่า (.xls)</option><option value=".csv">CSV (.csv)</option></select>
+          <button type="button" class="btn ghost" onclick="importFile.click()"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>นำเข้าสินค้า</button><input type="file" id="importFile" accept=".xlsx" hidden></div>
+        <button class="btn ghost" id="exportProd"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg>ส่งออก CSV</button>
       </div>
     </div>
-    <p class="hint">ไม่ต้องใส่สินค้าครบทุกชิ้นก็ขายได้ ของที่ไม่มีในระบบให้คีย์ราคาเอาเลย · ไฟล์ CSV คอลัมน์: ชื่อ, ราคา, หมวด, สต็อก, บาร์โค้ด, อีโมจิ</p>
+    <p class="hint">ไม่ต้องใส่สินค้าครบทุกชิ้นก็ขายได้ ของที่ไม่มีในระบบให้คีย์ราคาเอาเลย · ไฟล์จากโปรแกรมเก่าต้องมีอย่างน้อยชื่อกับราคา ก่อนนำเข้าจะให้ตรวจคอลัมน์ก่อน</p>
     <div class="low" id="lowBox" hidden></div>
     <input id="prodSearch" type="search" class="wide" placeholder="ค้นหาชื่อ หมวด หรือบาร์โค้ด">
     <div class="card tbl"><table><thead><tr><th></th><th>สินค้า</th><th>หมวด</th><th class="r">ราคา</th><th class="r">สต็อก</th><th class="r">จัดการ</th></tr></thead><tbody id="prodRows"></tbody></table></div>
@@ -153,10 +207,10 @@
   <!-- ========== รายงาน ========== -->
   <section class="view page" id="view-report">
     <div class="page-head">
-      <h2>รายงาน</h2>
+      <h2>ภาพรวมร้าน</h2>
       <div class="actions">
         <input type="date" id="repDate" aria-label="วันที่"><span class="date-th" id="repDateTh"></span>
-        <button class="btn ghost" id="exportBills">📤 ส่งออกบิล CSV</button>
+        <button class="btn ghost" id="exportBills"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg>ส่งออกบิล CSV</button>
         <button class="btn" id="shiftBtn">เปิดกะ</button>
       </div>
     </div>
@@ -175,7 +229,7 @@
     <!-- สรุปรายเดือน: โหลดเมื่อกดเท่านั้น (ประหยัดโควตาอ่านของ Firebase) -->
     <div class="card month">
       <div class="page-head"><h3>สรุปยอดรายเดือน</h3>
-        <div class="actions"><input type="month" id="repMonth" aria-label="เดือน"><button type="button" class="btn sm" id="monthLoad">ดูยอด</button><button type="button" class="btn sm ghost" id="monthCsv" hidden>📤 CSV</button></div>
+        <div class="actions"><input type="month" id="repMonth" aria-label="เดือน"><button type="button" class="btn sm" id="monthLoad">ดูยอด</button><button type="button" class="btn sm ghost" id="monthCsv" hidden><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg>CSV</button></div>
       </div>
       <p class="hint">ยอดของแต่ละร้านรวมทุกบัญชีในร้านนั้น (แอดมินและลูกน้อง) ไม่นับบิลที่ยกเลิก</p>
       <div id="monthOut"></div>
@@ -183,12 +237,12 @@
 
     <!-- ตรวจบิลเบิ้ล: พับไว้ เปิดเมื่อต้องการ -->
     <details class="card dup" id="dupCard">
-      <summary><span class="dup-sum">🔍 ตรวจบิลเบิ้ล</span><span class="hint">หาบิลที่ถูกคิดซ้ำ ในวันที่เลือก หรือจาก PDF ระบบเดิม</span></summary>
+      <summary><span class="dup-sum"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>ตรวจบิลเบิ้ล</span><span class="hint">หาบิลที่ถูกคิดซ้ำ ในวันที่เลือก หรือจาก PDF ระบบเดิม</span></summary>
       <div class="dup-body">
         <p class="hint">นับว่าน่าสงสัยเมื่อ: เวลาเดียวกัน (ถึงวินาที) และยอดเท่ากัน หรือรายการเหมือนกันทุกอย่างห่างกันไม่ถึง 1 นาที · ลากไฟล์ PDF มาวางที่กล่องนี้ได้</p>
         <div class="actions">
           <button type="button" class="btn" id="dupRun">ตรวจบิลวันที่เลือก</button>
-          <label class="btn ghost" id="dupDrop">📄 ตรวจจาก PDF ระบบเดิม<input type="file" id="dupPdf" accept="application/pdf,.pdf" hidden></label>
+          <label class="btn ghost" id="dupDrop"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg>ตรวจจาก PDF ระบบเดิม<input type="file" id="dupPdf" accept="application/pdf,.pdf" hidden></label>
         </div>
         <div id="dupOut" hidden></div>
       </div>
@@ -199,6 +253,7 @@
   <section class="view page" id="view-debt">
     <div class="page-head"><h2>ลูกค้าค้างจ่าย</h2></div>
     <p class="hint">ตอนรับเงิน เลือก “ค้างจ่าย” แล้วใส่ชื่อลูกค้า ยอดจะมารวมที่นี่ แทนการจดสมุด</p>
+    <p class="low" id="debtNote" hidden><svg class="ico" aria-hidden="true"><use href="#i-warn"/></svg>ดูได้อย่างเดียว ลูกค้ามาจ่ายหนี้ ให้แจ้งแอดมินกดรับชำระ</p>
     <div id="debtList"></div>
   </section>
 
@@ -209,13 +264,12 @@
     <form class="card form" id="setForm">
       <label>ชื่อร้าน<input name="shop" required></label>
       <label>พร้อมเพย์ (เบอร์มือถือ หรือเลขบัตรประชาชน 13 หลัก)<input name="promptpay" inputmode="numeric" placeholder="เช่น 0812345678"></label>
-      <label>ปุ่มราคาด่วน (คั่นด้วยจุลภาค)<input name="quick" inputmode="decimal" placeholder="20, 25, 29, 39"></label>
       <label>ถามก่อนใส่ตะกร้า เมื่อคีย์ราคาเกิน (บาท, ใส่ 0 = ไม่ถาม)<input name="maxPrice" inputmode="numeric" placeholder="300"></label>
-      <h3 class="sec">🧾 ใบเสร็จ</h3>
+      <h3 class="sec">ใบเสร็จ</h3>
       <label>หัวใบเสร็จ (ที่อยู่ เบอร์โทร เลขผู้เสียภาษี ฯลฯ บรรทัดละเรื่อง)<textarea name="rcHead" rows="3" placeholder="123 ตลาดนัด ซอย 5&#10;โทร 081-234-5678"></textarea></label>
       <label>ท้ายใบเสร็จ<textarea name="footer" rows="2" placeholder="ขอบคุณที่อุดหนุนค่ะ"></textarea></label>
       <label class="check"><input type="checkbox" name="rcQr"> แสดง QR พร้อมเพย์ท้ายใบเสร็จ (ไว้ให้ลูกค้าสแกนจ่ายครั้งหน้า)</label>
-      <h3 class="sec">⚙️ อื่นๆ</h3>
+      <h3 class="sec">อื่นๆ</h3>
       <label class="check"><input type="checkbox" name="wake"> ไม่ให้จอดับระหว่างเปิดหน้านี้</label>
       <label class="check"><input type="checkbox" name="sound"> เสียงติ๊ดตอนสแกน/เลือกสินค้า</label>
       <div class="save-bar"><button class="btn">บันทึก</button><span class="hint" id="setState" role="status"></span></div>
@@ -227,8 +281,8 @@
     </div>
     </div>
     <div class="card form" id="usersCard">
-      <h3>👥 บัญชีผู้ใช้</h3>
-      <p class="hint">แอดมิน: เห็นทุกอย่างทั้งสองร้าน · ลูกน้อง: เห็นแค่หน้าขายของร้านตัวเอง ไม่เห็นยอดขาย รายงาน สินค้า ค้างจ่าย หรือการตั้งค่า</p>
+      <h3>บัญชีผู้ใช้</h3>
+      <p class="hint">แอดมิน: เห็นทุกอย่างทั้งสองร้าน · ลูกน้อง: เห็นแค่หน้าขายของร้านตัวเอง ดูค้างจ่ายได้แต่รับชำระไม่ได้ ไม่เห็นยอดขาย รายงาน สินค้า หรือการตั้งค่า</p>
       <div id="userList"></div>
       <form class="user-form" id="userForm" novalidate>
         <h4>เพิ่มบัญชี</h4>
@@ -240,31 +294,39 @@
           <label>สิทธิ์<select name="role"><option value="staff">ลูกน้อง (ขายอย่างเดียว)</option><option value="admin">แอดมิน (ทุกอย่าง)</option></select></label>
           <label>ร้าน<select name="shop"><option value="tsh">ทุ่งสองห้อง</option><option value="dmk">ดอนเมือง</option></select></label>
         </div>
-        <button class="btn">+ สร้างบัญชี</button>
+        <button class="btn"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>สร้างบัญชี</button>
         <p class="hint">ลืมรหัสผ่าน: ลบสิทธิ์บัญชีเดิม แล้วสร้างบัญชีชื่อใหม่ให้</p>
       </form>
+    </div>
+    <div class="card form">
+      <h3>ลิ้นชักเก็บเงิน (เฉพาะเครื่องนี้)</h3>
+      <label>ตอนรับเงินสด<select id="drawerMode"><option value="slip">เปิดลิ้นชัก โดยพิมพ์สลิปสั้น</option><option value="receipt">เปิดลิ้นชัก โดยพิมพ์ใบเสร็จ</option><option value="off">ไม่ต้องเปิด</option></select></label>
+      <p class="hint">ลิ้นชักเด้งผ่านเครื่องพิมพ์ใบเสร็จ ต้องตั้ง 2 อย่างในคอมที่ร้าน: ตั้งเครื่องพิมพ์ใบเสร็จเป็นเครื่องพิมพ์หลัก และเปิดตัวเลือก Cash Drawer ในการตั้งค่าเครื่องพิมพ์</p>
+      <div class="actions"><button type="button" class="btn ghost" id="drawerTest">ทดสอบเปิดลิ้นชัก</button></div>
     </div>
     <div class="card form">
       <h3>ข้อมูลร้าน<span id="dataShop"></span></h3>
       <p class="hint">ข้อมูลเก็บบนคลาวด์ (Firebase) เปิดดูจากมือถือได้ · บิลที่ขายตอนเน็ตหลุดจะรอในเครื่องนั้น แล้วส่งเองเมื่อมีเน็ต</p>
       <div class="actions">
-        <button class="btn ghost" id="backupBtn">💾 สำรองข้อมูลร้านนี้</button>
-        <label class="btn ghost">♻️ นำเข้าจากไฟล์สำรอง<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
-        <button class="btn ghost" id="migrateBtn" hidden>📦 ย้ายข้อมูลเดิมในเครื่องนี้ขึ้นร้านนี้</button>
+        <button class="btn ghost" id="backupBtn"><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg>สำรองข้อมูลร้านนี้</button>
+        <label class="btn ghost"><svg class="ico" aria-hidden="true"><use href="#i-up"/></svg>นำเข้าจากไฟล์สำรอง<input type="file" id="restoreFile" accept=".json,application/json" hidden></label>
+        <button class="btn ghost" id="migrateBtn" hidden><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg>ย้ายข้อมูลเดิมในเครื่องนี้ขึ้นร้านนี้</button>
       </div>
     </div>
   </section>
 </main>
 
 <dialog id="dlg"><form method="dialog" class="dlg" id="dlgBody"></form></dialog>
+<style id="pageCss"></style>
 <div id="printArea" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="sr-only" id="sr" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <!-- ?v= = เวอร์ชันไฟล์ แก้ไฟล์แล้วเปลี่ยนเลขนี้ทุกครั้ง เบราว์เซอร์จะได้ไม่ใช้ไฟล์เก่าปนกับไฟล์ใหม่ -->
-<script src="app.js?v=20261213b"></script>
-<script src="firebase-config.js?v=20261213b"></script>
-<script src="cloud.js?v=20261213b"></script>
+<script src="app.js?v=20261218h"></script>
+<script src="bills.js?v=20261218h"></script>
+<script src="firebase-config.js?v=20261218h"></script>
+<script src="cloud.js?v=20261218h"></script>
 </body>
 </html>

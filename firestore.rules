@@ -3,7 +3,8 @@ rules_version = '2';
 // สาขา: tsh = ทุ่งสองห้อง, dmk = ดอนเมือง
 // - แอดมิน: อ่าน/เขียนได้ทุกอย่างทุกสาขา และจัดการบัญชีผู้ใช้
 // - ลูกน้อง: อ่านการตั้งค่าร้านกับรายการสินค้าของสาขาตัวเอง, บันทึกบิลใหม่, ตัดสต็อก
-//            อ่านบิล ยอดขาย ค้างจ่าย กะ หรือบัญชีคนอื่นไม่ได้
+//            ดูบิลค้างจ่ายของสาขาตัวเองได้ (ดูอย่างเดียว รับชำระไม่ได้)
+//            อ่านบิลอื่น ยอดขาย กะ หรือบัญชีคนอื่นไม่ได้
 // - คนที่สมัครเองแต่ไม่มีโปรไฟล์ใน users: ทำอะไรไม่ได้เลย
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -57,7 +58,9 @@ service cloud.firestore {
       }
 
       match /bills/{bid} {
-        allow list, update, delete: if isAdmin();
+        allow update, delete: if isAdmin();
+        // ลูกน้อง: ต้องค้นด้วย pay.method == 'debt' เท่านั้น ค้นแบบอื่นโดนปฏิเสธทั้งหมด
+        allow list: if isAdmin() || (isStaffOf(shop) && resource.data.pay.method == 'debt');
         // ลูกน้องเช็กได้แค่ว่าบิลที่ตัวเองส่ง ขึ้นไปถึงแล้วหรือยัง (กันส่งซ้ำตอนเน็ตหลุด)
         allow get: if isAdmin() || (isStaffOf(shop)
           && (resource == null || resource.data.by == request.auth.uid));

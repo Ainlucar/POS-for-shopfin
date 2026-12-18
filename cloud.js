@@ -30,6 +30,8 @@
   const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x)
     ? Object.keys(x).sort().reduce((o, key) => (o[key] = x[key], o), {}) : x);
   const plain = x => JSON.parse(JSON.stringify(x));
+  // สินค้ามีเป็นพันและถูกเทียบทุกครั้งที่บันทึก: เทียบทีละช่องตรงๆ เร็วกว่าแปลงเป็นข้อความมาก
+  const same = (a, b) => Object.keys(a).every(k => Object.is(a[k], b[k])) && Object.keys(b).every(k => k in a);
   const startOf = day => new Date(day + 'T00:00').getTime();
   const sdoc = (...p) => F.doc(db, 'shops', SHOP, ...p);
   const scol = (shop, name) => F.collection(db, 'shops', shop, name);
@@ -131,9 +133,10 @@
 
   /* ---------- เปิดร้าน ---------- */
   const lkey = () => `shopfin-cloud:${me.uid}:${SHOP}`;
+  // ไม่เก็บสินค้าที่นี่: Firestore จำไว้ในเครื่องให้อยู่แล้ว (ออฟไลน์ก็มี) เขียนซ้ำทุกครั้งที่สแกนทำให้ช้า
   function persist() {
     if (!me || !SHOP) return;
-    try { localStorage.setItem(lkey(), JSON.stringify({ cart: S.cart, held: S.held, seq: S.seq, outbox, mine, products: S.products, settings: S.settings })); } catch { /* เต็ม */ }
+    try { localStorage.setItem(lkey(), JSON.stringify({ cart: S.cart, held: S.held, seq: S.seq, outbox, mine, settings: S.settings })); } catch { /* เต็ม */ }
   }
   function stopAll() {
     subs.forEach(f => f()); subs.clear(); billSrc.clear(); side.clear();
@@ -147,13 +150,13 @@
     try { L = JSON.parse(localStorage.getItem(lkey())) || {}; } catch { L = {}; }
     S = blankData();
     S.settings = { ...S.settings, shop: 'Shopfin ' + SHOPS[shop], ...(L.settings || {}) };
-    S.products = L.products || [];
+    prodReady = false;
     if (L.cart) S.cart = L.cart;
     S.held = L.held || []; S.seq = L.seq || 0;
     outbox = L.outbox || [];
     mine = (L.mine || []).filter(b => dayKey(b.time) === dayKey(Date.now()));
     S.bills = [...outbox];
-    base.products = new Map(S.products.map(p => [p.id, stable(p)]));
+    base.products = new Map();
     base.bills = new Map(); base.shifts = new Map(); base.debtPays = new Map();
     baseSettings = stable(S.settings);
     listenShop();
@@ -168,10 +171,12 @@
     if (subs.has(key)) return;
     subs.set(key, F.onSnapshot(target, onData, e => {
       console.error('listen', key, e);
+      // ลูกน้องกับกฎชุดเก่าที่ยังไม่ให้ดูค้างจ่าย: แค่บอกในหน้า ไม่ใช่โดนถอดสิทธิ์ (เช็กซ้ำแล้วจะวนไม่จบ)
+      if (key === 'bills:debt' && !admin()) { debtErr = true; return later(); }
       if (e.code === 'permission-denied') recheck();
     }));
   }
-  let recheckT;
+  let recheckT, debtErr = false, prodReady = false;
   function recheck() { // โดนปฏิเสธสิทธิ์: อาจถูกลบสิทธิ์ ลองโหลดสิทธิ์ใหม่
     clearTimeout(recheckT);
     recheckT = setTimeout(() => auth.currentUser && onUser(auth.currentUser), 1500);
@@ -199,16 +204,25 @@
       later();
     });
     listen('products', scol(shop, 'products'), snap => {
-      if (snap.metadata.fromCache && snap.empty && S.products.length) return; // ออฟไลน์: ใช้รายการที่จำไว้
-      const docs = rows(snap);
-      S.products = adopt(S.products, docs);
-      base.products = new Map(docs.map(d => [d.id, stable(d)]));
+      // แตะเฉพาะตัวที่เปลี่ยน ขายหนึ่งชิ้นไม่ต้องสร้างรายการทั้งร้านใหม่  ใช้ object เดิมเหมือน adopt()
+      const cur = new Map(S.products.map(p => [p.id, p])), gone = new Set();
+      for (const { type, doc } of snap.docChanges()) {
+        if (type === 'removed') { gone.add(doc.id); base.products.delete(doc.id); continue; }
+        const d = { ...doc.data(), id: doc.id }, o = cur.get(doc.id);
+        base.products.set(doc.id, d);
+        if (!o) { S.products.push({ ...d }); continue; }
+        for (const k of Object.keys(o)) if (!(k in d)) delete o[k];
+        Object.assign(o, d);
+      }
+      if (gone.size) S.products = S.products.filter(p => !gone.has(p.id));
+      prodReady = true;
       later();
     });
-    if (!admin()) return; // ลูกน้อง: ไม่โหลดบิล กะ หรือค้างจ่าย
+    debtErr = false;
+    listenBills('debt', F.query(scol(shop, 'bills'), F.where('pay.method', '==', 'debt')));
+    if (!admin()) return; // ลูกน้อง: เห็นแค่บิลค้างจ่าย ไม่โหลดบิลอื่นหรือกะ
     const y = startOf(dayKey(Date.now() - DAY));
     listenBills('recent', F.query(scol(shop, 'bills'), F.where('time', '>=', y)));
-    listenBills('debt', F.query(scol(shop, 'bills'), F.where('pay.method', '==', 'debt')));
     listen('shifts', F.query(scol(shop, 'shifts'), F.orderBy('openedAt', 'desc'), F.limit(20)), snap => {
       const docs = rows(snap).sort((a, b) => a.openedAt - b.openedAt);
       S.shifts = adopt(S.shifts, docs); base.shifts = new Map(docs.map(d => [d.id, stable(d)])); later();
@@ -267,9 +281,10 @@
     if (rT) return;
     rT = requestAnimationFrame(() => {
       rT = 0; persist(); applySettings(); updateDebtPill();
-      if (view === 'sell') { renderQuick(); renderCats(); renderGrid(); renderCart(); }
-      else if (view === 'settings') { if (!setDirty) renderSettings(); }
-      else ({ products: renderProducts, report: renderReport, debt: renderDebt })[view]?.();
+      if (view === 'settings' && setDirty) return;
+      // กำลังพิมพ์จำนวนในตารางขาย: ไม่วาดทับ ตัวที่พิมพ์ค้างอยู่จะหาย
+      if (view === 'sell' && document.activeElement?.matches('#lines input')) return renderPicker();
+      RENDER[view]();
     });
   }
 
@@ -281,31 +296,44 @@
       if (e.code === 'permission-denied') recheck();
     };
   }
+  // ขายปกติ: ส่งทีละตัว ตัวหนึ่งพลาดตัวอื่นยังไปได้  นำเข้าทีละมาก: ส่งเป็นชุด ไม่งั้นจอค้างเพราะวาดใหม่ทุกตัว
+  function sendProducts(ops) {
+    const one = { set: F.setDoc, update: F.updateDoc, delete: F.deleteDoc };
+    if (ops.length <= 50) return ops.forEach(([k, id, what, ...a]) => one[k](sdoc('products', id), ...a).catch(fail(what)));
+    for (let i = 0; i < ops.length; i += 400) {
+      const bt = F.writeBatch(db);
+      ops.slice(i, i + 400).forEach(([k, id, , ...a]) => bt[k](sdoc('products', id), ...a));
+      bt.commit().catch(fail('สินค้า'));
+    }
+  }
   function push() {
     // สินค้า: สต็อกส่งเป็น "บวก/ลบเท่าไร" สองเครื่องขายพร้อมกันยอดจะไม่ทับกัน
-    const seen = new Set();
+    const ops = []; // [คำสั่ง, รหัสสินค้า, ชื่อไว้บอกตอนพลาด, ข้อมูล, ตัวเลือก]
     for (const p of S.products) {
-      seen.add(p.id);
-      const j = stable(p), old = base.products.get(p.id);
-      if (old === j) continue;
+      const old = base.products.get(p.id);
+      if (old && same(p, old)) continue;
       if (!old) {
-        if (admin()) { F.setDoc(sdoc('products', p.id), plain(p)).catch(fail('สินค้า')); base.products.set(p.id, j); }
+        if (admin()) { ops.push(['set', p.id, 'สินค้า', plain(p), {}]); base.products.set(p.id, { ...p }); }
         continue;
       }
-      const o = JSON.parse(old), d = r2((+p.stock || 0) - (+o.stock || 0));
-      if (stable({ ...p, stock: 0 }) === stable({ ...o, stock: 0 })) {
-        if (d) F.updateDoc(sdoc('products', p.id), { stock: F.increment(d) }).catch(fail('สต็อก'));
-      } else if (admin()) F.setDoc(sdoc('products', p.id), { ...plain(p), stock: F.increment(d) }, { merge: true }).catch(fail('สินค้า'));
-      base.products.set(p.id, j);
+      const d = r2((+p.stock || 0) - (+old.stock || 0));
+      if (same({ ...p, stock: 0 }, { ...old, stock: 0 })) {
+        if (d) ops.push(['update', p.id, 'สต็อก', { stock: F.increment(d) }]);
+      } else if (admin()) ops.push(['set', p.id, 'สินค้า', { ...plain(p), stock: F.increment(d) }, { merge: true }]);
+      base.products.set(p.id, { ...p });
     }
-    if (admin()) for (const id of [...base.products.keys()]) if (!seen.has(id)) { F.deleteDoc(sdoc('products', id)).catch(fail('การลบสินค้า')); base.products.delete(id); }
+    if (admin() && base.products.size !== S.products.length) {
+      const seen = new Set(S.products.map(p => p.id));
+      for (const id of [...base.products.keys()]) if (!seen.has(id)) { ops.push(['delete', id, 'การลบสินค้า']); base.products.delete(id); }
+    }
+    sendProducts(ops);
 
     // บิล: ของใหม่เข้ากล่องรอส่ง  ของเดิมที่แก้ (ยกเลิกบิล รับชำระหนี้) แอดมินเท่านั้น
     for (const b of S.bills) {
       const old = base.bills.get(b.id);
       if (!old) {
         if (!outbox.some(x => x.id === b.id)) {
-          b.shop = SHOP; b.by = me.uid; outbox.push(b);
+          b.shop = SHOP; b.by = me.uid; b.staff = me.user; outbox.push(b);
           const today = dayKey(Date.now());
           mine = [...mine.filter(x => dayKey(x.time) === today), plain(b)].slice(-50);
         }
@@ -352,13 +380,13 @@
   function sent(id) {
     inflight.delete(id);
     outbox = outbox.filter(x => x.id !== id);
-    if (!admin()) S.bills = S.bills.filter(x => x.id !== id); // เครื่องลูกน้องไม่เก็บบิล
+    if (!admin()) mergeBills(); // เครื่องลูกน้องเหลือแค่บิลค้างจ่าย
     persist(); netState();
   }
   function netState() {
     const el = $('#net'); if (!el) return;
     const n = outbox.length;
-    el.textContent = n ? `⏳ รอส่ง ${n} บิล` : navigator.onLine ? '☁️ ออนไลน์' : '📴 ออฟไลน์';
+    el.textContent = n ? `รอส่ง ${n} บิล` : navigator.onLine ? 'ออนไลน์' : 'ออฟไลน์';
     el.title = n ? 'บิลเก็บไว้ในเครื่องนี้แล้ว จะส่งเองเมื่อมีเน็ต อย่าล้างข้อมูลเบราว์เซอร์' : '';
     el.classList.toggle('wait', !!n || !navigator.onLine);
   }
@@ -372,6 +400,7 @@
     const sel = $('#shopSel');
     sel.hidden = !admin();
     sel.innerHTML = Object.entries(SHOPS).map(([k, n]) => `<option value="${k}"${k === SHOP ? ' selected' : ''}>${n}</option>`).join('');
+    $('#staffName').textContent = me.user; $('#branchName').textContent = SHOPS[SHOP];
     $('#acctName').textContent = admin() ? `${me.user} · แอดมิน` : `${SHOPS[SHOP]} · ${me.user}`;
   }
   $('#shopSel').onchange = e => {
@@ -501,6 +530,34 @@
     return out;
   }
 
+  /* ---------- หน้าบิล/รายงาน (bills.js): บิลตามช่วงวันของร้านไหนก็ได้ ----------
+     ร้านที่เปิดอยู่ ตั้งแต่เมื่อวาน: ใช้ S.bills ที่ฟังอยู่แล้ว (ไม่อ่านซ้ำ)  นอกนั้นอ่านครั้งเดียวตอนกดแสดง */
+  const DAYS = (day, n) => { const d = new Date(day + 'T00:00'); d.setDate(d.getDate() + n); return d.getTime(); };
+  const shopSet = new Map(); // ตั้งค่าของอีกร้าน ไว้พิมพ์หัวใบเสร็จให้ถูกร้าน
+  async function range(shop, from, to) {
+    if (!admin()) return { live: false, list: [], stale: false };
+    const t0 = startOf(from), t1 = DAYS(to, 1);
+    if (shop === SHOP && billSrc.get('recent') && t0 >= startOf(dayKey(Date.now() - DAY))) return { live: true, list: [], stale: !navigator.onLine };
+    if (shop !== SHOP && !shopSet.has(shop)) {
+      const d = await F.getDoc(F.doc(db, 'shops', shop)).catch(() => null);
+      shopSet.set(shop, { ...blankData().settings, shop: 'Shopfin ' + SHOPS[shop], ...d?.data()?.settings });
+    }
+    const snap = await F.getDocs(F.query(scol(shop, 'bills'), F.where('time', '>=', t0), F.where('time', '<', t1)));
+    const list = rows(snap);
+    for (const b of outbox) if (b.shop === shop && b.time >= t0 && b.time < t1 && !list.some(x => x.id === b.id)) list.push(b);
+    return { live: false, list, stale: snap.metadata.fromCache };
+  }
+  // ชื่อพนักงานของบิลเก่าที่มีแต่รหัสบัญชี
+  let names = null;
+  async function staffNames() {
+    if (!names && admin()) try { names = new Map(rows(await F.getDocs(F.collection(db, 'users'))).map(u => [u.id, u.user])); } catch { /* ไม่มีเน็ต: แสดงขีดแทน */ }
+    return names;
+  }
+  // แก้บิลที่ไม่ได้อยู่ใน S.bills (วันเก่า หรืออีกร้าน)
+  const putBill = b => F.setDoc(F.doc(db, 'shops', b.shop || SHOP, 'bills', b.id), plain(b)).catch(fail('บิล'));
+  const bumpStock = (shop, pid, n) => F.updateDoc(F.doc(db, 'shops', shop, 'products', pid), { stock: F.increment(n) })
+    .catch(e => { if (e.code !== 'not-found') fail('สต็อก')(e); }); // สินค้าถูกลบไปแล้ว: ไม่ต้องคืนสต็อก
+
   // รหัสเครื่อง 2 ตัว (สุ่มครั้งแรกแล้วจำไว้) ใส่ในเลขบิล
   // login เครื่องใหม่หรือล้างข้อมูลเบราว์เซอร์ ลำดับบิลจะเริ่ม 0001 ใหม่ แต่ได้รหัสเครื่องใหม่ เลขบิลจึงไม่ซ้ำของเดิม
   function deviceTag() {
@@ -514,6 +571,6 @@
     return t;
   }
 
-  window.CLOUD = { save, recent, month, needDay, totals, renderUsers, exportData, importData, shops: SHOPS, get shopName() { return SHOPS[SHOP] || ''; }, get tag() { return me ? me.uid.slice(0, 2).toUpperCase() + deviceTag() : ''; } };
+  window.CLOUD = { save, get debtErr() { return debtErr; }, get ready() { return prodReady; }, range, staffNames, putBill, bumpStock, nameOf: uid => names?.get(uid), settingsOf: sh => sh && sh !== SHOP ? shopSet.get(sh) : null, get user() { return me?.user || ''; }, recent, month, needDay, totals, renderUsers, exportData, importData, shops: SHOPS, get shopName() { return SHOPS[SHOP] || ''; }, get tag() { return me ? me.uid.slice(0, 2).toUpperCase() + deviceTag() : ''; } };
   init();
 })();
